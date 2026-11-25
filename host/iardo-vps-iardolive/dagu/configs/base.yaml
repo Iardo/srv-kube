@@ -1,0 +1,11 @@
+type: graph
+overlap_policy: skip
+log_output: separate
+hist_retention_days: 90
+max_clean_up_time_sec: 5
+max_active_steps: 10
+max_output_size: 1048576
+catchup_window: "6h"
+handler_on:
+  exit:
+    command: sh /var/lib/dagu/dags/monitor/failure-notify.sh

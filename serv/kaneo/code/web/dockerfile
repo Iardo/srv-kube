@@ -1,0 +1,42 @@
+# NOTE:
+# Starts from the official image, pinned by digest, and only swaps in the web app.
+# The web app is rebuilt from the upstream source pinned to the same release
+# with "ui.patch" applied on top, the API and everything else stay as released.
+# The web build steps mirror the "web-builder" stage of upstream's Dockerfile.kaneo.
+# To update, change the image digest and COMMIT together (same release) and check the patch still applies.
+
+# ---- fetch the pinned source and patch it ----
+FROM alpine:3.22 AS source
+RUN apk add --no-cache git
+ARG COMMIT=57391ee3129f1ed846aa431f01350ac8ab212918
+RUN git clone https://github.com/usekaneo/kaneo.git /app \
+    && git -C /app checkout $COMMIT
+COPY ui.patch /tmp/ui.patch
+RUN git -C /app apply /tmp/ui.patch
+
+# ---- build the web app ----
+FROM --platform=$BUILDPLATFORM node:24.22.2-alpine AS web-builder
+RUN apk add --no-cache python3 make g++ && \
+  corepack enable && \
+  corepack prepare pnpm@12.15.0 --activate
+WORKDIR /app
+COPY --from=source /app/pnpm-workspace.yaml /app/pnpm-lock.yaml /app/package.json /app/vite.config.ts ./
+COPY --from=source /app/patches ./patches
+COPY --from=source /app/apps/web/package.json ./apps/web/
+COPY --from=source /app/packages/typescript-config ./packages/typescript-config
+COPY --from=source /app/packages/libs ./packages/libs
+COPY --from=source /app/packages/permissions ./packages/permissions
+COPY --from=source /app/packages/editor ./packages/editor
+COPY --from=source /app/i18n ./i18n
+COPY --from=source /app/apps/web ./apps/web
+RUN pnpm install --frozen-lockfile
+WORKDIR /app/packages/permissions
+RUN pnpm run build
+WORKDIR /app/packages/editor
+RUN pnpm run build
+WORKDIR /app/apps/web
+RUN pnpm run build && find dist -type f -name '*.map' -delete
+
+# ---- official image 2.52.0 with the patched web app ----
+FROM ghcr.io/usekaneo/kaneo@sha256:cb1f2eaf1e2e15a876e44b505728339ab5d1ef61387dc26e4e60cf01d28cb7fa
+COPY --from=web-builder --chown=appuser:appuser /app/apps/web/dist /usr/share/nginx/html

@@ -1,0 +1,21 @@
+# References
+# --------------------
+# https://github.com/acmesh-official/acme.sh
+# https://github.com/acmesh-official/acme.sh/wiki/Run-acme.sh-in-docker
+# https://github.com/acmesh-official/acme.sh/wiki/dnsapi#dns_cf
+
+volumes:
+  acme-sh-data:
+    name: acme-sh-data
+
+services:
+  acme-sh:
+    image: neilpang/acme.sh@sha256:05a6a9e0276e148b3671c9f599bab098559a2d2a09e5811d44db9fe1da87d416 # 3.1.5
+    container_name: acme-sh
+    restart: unless-stopped
+    volumes:
+      - acme-sh-data:/acme.sh
+    env_file: .env
+    environment:
+      CF_Token: ${ACME_SH_CF_TOKEN:?}
+    command: ['daemon']

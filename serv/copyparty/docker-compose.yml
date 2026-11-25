@@ -1,0 +1,36 @@
+# References
+# --------------------
+# https://github.com/9001/copyparty
+# https://github.com/9001/copyparty/tree/hovudstraum/docs/examples/docker/basic-docker-compose
+
+networks:
+  copyparty:
+    name: copyparty
+
+services:
+  copyparty-web:
+    image: copyparty/ac@sha256:49ce86721f5506dbc4338c565a9a078c93d3ea5d582bfce6b2f0575cffa7b9b1 # 1.20.29
+    container_name: copyparty-web
+    restart: unless-stopped
+    user: 1000:1000
+    networks:
+      - copyparty
+    ports:
+      - ${COPYPARTY_WEB_HTTP:?}:3923
+    volumes:
+      # "copyparty.conf", its file index and thumbnails.
+      - ./data/cfg:/cfg
+      # The shared files.
+      - ./data/w:/w
+    environment:
+      TZ: ${TIMEZONE:-America/New_York}
+      PYTHONUNBUFFERED: 1
+    # Lets the thumbnailer finish what it is doing before the container stops.
+    stop_grace_period: 15s
+    healthcheck:
+      # "/._" hides the request from the logs, it matches the default "--lf-url" filter.
+      test: ["CMD-SHELL", "wget --spider -q 127.0.0.1:3923/?reset=/._"]
+      interval: 1m
+      timeout: 2s
+      retries: 5
+      start_period: 15s

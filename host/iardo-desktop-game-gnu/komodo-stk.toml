@@ -1,0 +1,45 @@
+[[stack]]
+name = "iardo-desktop-game-gnu"
+
+[stack.config]
+server        = "iardo-desktop-game-gnu"
+branch        = "main"
+repo          = "iardo/srv-kube"
+clone_path    = "/etc/srv-kube"
+run_directory = "/etc/srv-kube"
+
+# NOTE:
+# One-shot jobs that exit 0 by design after doing their work (seeding, migrations)
+# without this Komodo flags them as unhealthy for exiting.
+ignore_services = [
+    "dozzle-init",
+]
+
+file_paths = [
+    "host/iardo-desktop-game-gnu/komodo-dpl.yml",
+]
+
+additional_env_files = [
+    # HOST
+    { track = true,  path = "host/iardo-desktop-game-gnu/.env" },
+    { track = false, path = "host/iardo-desktop-game-gnu/.env-secrets" },
+    { track = false, path = "host/iardo-desktop-game-gnu/.env-secrets.local" },
+]
+
+pre_deploy.shell_mode = false
+pre_deploy.command = """
+    [ -f host/iardo-desktop-game-gnu/.env-secrets.local ] || cp host/iardo-desktop-game-gnu/.env-secrets host/iardo-desktop-game-gnu/.env-secrets.local
+
+    bash utils/task/task-secrets-sync.sh host/iardo-desktop-game-gnu/.env-secrets host/iardo-desktop-game-gnu/.env-secrets.local
+    bash utils/task/task-secrets-fill.sh host/iardo-desktop-game-gnu/.env-secrets.local
+
+    # Caddy: rebuilt here from this host's own live secrets, instead of trusting
+    # whatever got committed from a developer's local ".env-secrets.local",
+    # which can drift from the real ones. See "serv/caddy/readme.md".
+    # Needs python3, which this host's containerized Periphery gets from "serv/komodo/periphery.dockerfile".
+    bash utils/task/task-caddyfile-build.sh host/iardo-desktop-game-gnu
+    # Caddy bind-mounts a single file, restart it only if it changed.
+    bash utils/task/task-container-restart-if-changed.sh \
+        host/iardo-desktop-game-gnu/caddyfile host/iardo-desktop-game-gnu/.caddyfile.sha256 \
+        caddy-web caddy-ui-backend caddy-ui-frontend
+"""

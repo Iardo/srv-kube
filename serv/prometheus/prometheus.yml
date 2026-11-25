@@ -1,0 +1,9 @@
+# Default config, only watches itself.
+# A host copies this file, adds its own targets, and points PROMETHEUS_CONFIG at the copy.
+global:
+  scrape_interval: 30s
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]

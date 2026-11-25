@@ -1,0 +1,29 @@
+# Copied to config.yml by task/task-set-initial-files.sh, with the placeholders filled in.
+# The server secret is not here, it comes from SERVER_SECRET in docker-compose.yml.
+
+gerbil:
+  start_port: 51820
+  base_endpoint: "__PANGOLIN_DASHBOARD_DOMAIN__"
+
+app:
+  dashboard_url: "https://__PANGOLIN_DASHBOARD_DOMAIN__"
+  log_level: "info"
+  telemetry:
+    anonymous_usage: false
+
+domains:
+  domain1:
+    base_domain: "__PANGOLIN_BASE_DOMAIN__"
+
+server:
+  cors:
+    origins: ["https://__PANGOLIN_DASHBOARD_DOMAIN__"]
+    methods: ["GET", "POST", "PUT", "DELETE", "PATCH"]
+    allowed_headers: ["X-CSRF-Token", "Content-Type"]
+    credentials: false
+
+flags:
+  require_email_verification: false
+  disable_signup_without_invite: true
+  disable_user_create_org: false
+  allow_raw_resources: true

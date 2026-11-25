@@ -1,0 +1,23 @@
+# References
+# --------------------
+# https://github.com/searxng/searxng
+# https://docs.searxng.org/admin/installation-docker.html
+
+networks:
+  searxng:
+    name: searxng
+
+services:
+  searxng-web:
+    image: searxng/searxng@sha256:56b2e6d3c3d1ba7dc91d85404a84fadf9138e7ccb88bdd55571f2840390354e6 # 2026.12.22-3d7dbb6a3
+    container_name: searxng-web
+    restart: unless-stopped
+    networks:
+      - searxng
+    ports:
+      - ${SEARXNG_WEB_HTTP:-8080}:8080
+    volumes:
+      - ./settings.yml:/etc/searxng/settings.yml:ro
+    environment:
+      SEARXNG_SECRET: ${SEARXNG_SECRET_KEY:?}
+      TZ: ${TIMEZONE:-America/Panama}

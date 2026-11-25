@@ -1,0 +1,96 @@
+# References
+# --------------------
+# https://github.com/turnstonelabs/turnstone
+# https://github.com/turnstonelabs/turnstone/blob/main/turnstone/deploy/compose.yaml
+
+# Trimmed from upstream's production stack:
+# its bundled Caddy is dropped (this repo's "serv/caddy" fronts the console),
+# and so are SearxNG and the Discord/Slack channel gateway.
+# Without SearxNG the "web_search" tool has no backend, which only matters for local models.
+#
+# The console is the only published port,
+# it finds the server through the shared database, not through a published port.
+
+networks:
+  turnstone:
+    name: turnstone
+
+volumes:
+  turnstone-data:
+    name: turnstone-data
+  turnstone-database:
+    name: turnstone-database
+  turnstone-workspace:
+    name: turnstone-workspace
+
+services:
+  turnstone-console:
+    image: ghcr.io/turnstonelabs/turnstone@sha256:82512cbef60bbab7bdd96dd00b5369dabb19c08cdeba07082157c081c812402f # 1.9.4
+    container_name: turnstone-console
+    restart: unless-stopped
+    command:
+      - turnstone-console
+      - --host=0.0.0.0
+      - --port=8090
+    depends_on:
+      turnstone-database:
+        condition: service_healthy
+    networks:
+      - turnstone
+    ports:
+      - ${TURNSTONE_WEB_HTTP:?}:8090
+    healthcheck:
+      test: ["CMD", "python", "/usr/local/bin/healthcheck.py", "http://127.0.0.1:8090/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    environment:
+      TURNSTONE_JWT_SECRET: ${TURNSTONE_JWT_SECRET:?}
+      TURNSTONE_DB_BACKEND: postgresql
+      TURNSTONE_DB_URL: postgresql+psycopg://${TURNSTONE_POSTGRESQL_USER:?}:${TURNSTONE_POSTGRESQL_PASS:?}@turnstone-database:5432/turnstone
+      TURNSTONE_CONSOLE_URL: http://turnstone-console:8090
+
+  turnstone-server:
+    image: ghcr.io/turnstonelabs/turnstone@sha256:82512cbef60bbab7bdd96dd00b5369dabb19c08cdeba07082157c081c812402f # 1.9.4
+    container_name: turnstone-server
+    restart: unless-stopped
+    command:
+      - turnstone-server
+      - --host
+      - 0.0.0.0
+      - --port
+      - '8080'
+    depends_on:
+      turnstone-database:
+        condition: service_healthy
+    networks:
+      - turnstone
+    volumes:
+      - turnstone-data:/data
+      - turnstone-workspace:/workspace
+    environment:
+      TURNSTONE_JWT_SECRET: ${TURNSTONE_JWT_SECRET:?}
+      TURNSTONE_DB_BACKEND: postgresql
+      TURNSTONE_DB_URL: postgresql+psycopg://${TURNSTONE_POSTGRESQL_USER:?}:${TURNSTONE_POSTGRESQL_PASS:?}@turnstone-database:5432/turnstone
+      # Model backends are added later from the console's "Models" tab.
+      OPENAI_API_KEY: dummy
+
+  turnstone-database:
+    image: postgres@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73 # 17-alpine
+    container_name: turnstone-database
+    restart: unless-stopped
+    networks:
+      - turnstone
+    volumes:
+      - turnstone-database:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${TURNSTONE_POSTGRESQL_USER:?} -d turnstone"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 30s
+    environment:
+      POSTGRES_DB: turnstone
+      POSTGRES_USER: ${TURNSTONE_POSTGRESQL_USER:?}
+      POSTGRES_PASSWORD: ${TURNSTONE_POSTGRESQL_PASS:?}

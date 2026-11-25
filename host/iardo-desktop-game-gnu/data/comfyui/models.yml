@@ -1,0 +1,278 @@
+# Models - Host Selected
+#
+# The commented entries need more disk, a base model that is not enabled, or a manual step, enable them by removing the leading "# ".
+# An entry on civitai.com needs COMFYUI_CIVITAI_API_KEY in .env-secrets.local.
+
+models:
+  checkpoints:
+    - name: flux1-dev-fp8.safetensors
+      url: https://huggingface.co/Comfy-Org/flux1-dev/resolve/main/flux1-dev-fp8.safetensors
+    # 17.2 GB, Flux in 4 steps, faster than dev
+    # - name: flux1-schnell-fp8.safetensors
+    #   url: https://huggingface.co/Comfy-Org/flux1-schnell/resolve/main/flux1-schnell-fp8.safetensors
+    - name: Illustrious-XL-v2.0.safetensors
+      url: https://huggingface.co/OnomaAIResearch/Illustrious-XL-v2.0/resolve/main/Illustrious-XL-v2.0.safetensors
+    - name: ltx-video-2b-v0.9.5.safetensors
+      url: https://huggingface.co/Lightricks/LTX-Video/resolve/main/ltx-video-2b-v0.9.5.safetensors
+    - name: NoobAI-XL-v1.1.safetensors
+      url: https://huggingface.co/Laxhar/noobai-XL-1.1/resolve/main/NoobAI-XL-v1.1.safetensors
+    - name: ponyDiffusionV6XL_v6StartWithThisOne.safetensors
+      url: https://huggingface.co/LyliaEngine/Pony_Diffusion_V6_XL/resolve/main/ponyDiffusionV6XL_v6StartWithThisOne.safetensors
+    - name: sd3.5_large_fp8_scaled.safetensors
+      url: https://huggingface.co/Comfy-Org/stable-diffusion-3.5-fp8/resolve/main/sd3.5_large_fp8_scaled.safetensors
+    - name: sd_xl_base_1.0.safetensors
+      url: https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0/resolve/main/sd_xl_base_1.0.safetensors
+    - name: v1-5-pruned-emaonly.safetensors
+      url: https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/v1-5-pruned-emaonly.safetensors
+
+  diffusion_models:
+    - name: anima-base-v1.0.safetensors
+      url: https://huggingface.co/circlestone-labs/Anima/resolve/main/split_files/diffusion_models/anima-base-v1.0.safetensors
+    # 5.0 GB, MOSS Image, Asian Juggernuats - Moss
+    - name: AsianJuggernautsFp8Moss.safetensors
+      url: https://civitai.com/api/download/models/3513259
+    # 12.3 GB, Krea 2, Big Love, the download is blocked for this key, get it by hand from civitai.com/models/897413
+    # - name: BigLoveKreaEdit4_mxfp8.safetensors
+    #   url: https://civitai.com/api/download/models/3520391
+    - name: Chroma1-HD-fp8_scaled_defaultloader_hybrid_large_rev2.safetensors
+      url: https://huggingface.co/silveroxides/Chroma1-HD-fp8-scaled/resolve/main/Chroma1-HD-fp8_scaled_defaultloader_hybrid_large_rev2.safetensors
+    # 5.0 GB, MOSS Image, Dirty-Moss
+    - name: Dirty-MossV3-CONVROT8.safetensors
+      url: https://civitai.com/api/download/models/3511181?fileId=3426658
+    # 6.3 GB, Flux.1 D, Fluxed Up [Flux SFW+Checkpoint], the download is blocked for this key, get it by hand from civitai.com/models/847101
+    # - name: FluxedUp_V14.0_NVFP4.safetensors
+    #   url: https://civitai.com/api/download/models/3520378
+    # 3.9 GB, Anima, [Anima] Fly_Conima
+    - name: fly_conima_v1.safetensors
+      url: https://civitai.com/api/download/models/3527931
+    # 5.0 GB, MOSS Image, GonzaLomo MOSS
+    - name: gonzaLomoMoss_v20_flex_int8_convrot.safetensors
+      url: https://civitai.com/api/download/models/3524740?fileId=3444117
+    # 12.8 GB, Krea 2, GonzaLomo ReDefined Krea 2
+    - name: GonzalomoRedefinedFp8.safetensors
+      url: https://civitai.com/api/download/models/3504172
+    # 4.7 GB, MOSS Image, IntoRealism Moss
+    - name: IntoRealismMossV2FP8.safetensors
+      url: https://civitai.com/api/download/models/3518507
+    # 5.0 GB, MOSS Image, Juggernaut Moss
+    - name: juggernaut_moss_turbo_v1_int8_convrot.safetensors
+      url: https://civitai.com/api/download/models/3473809?fileId=3378615
+    # 6.9 GB, Krea 2 Turbo, Araz Mix Krea 2
+    - name: KREA2_ARAZmixKREA025-int4-convrot.safetensors
+      url: https://civitai.com/api/download/models/3478386?fileId=3384171
+    - name: krea2_turbo_nvfp4.safetensors
+      url: https://huggingface.co/Comfy-Org/Krea-2/resolve/main/diffusion_models/krea2_turbo_nvfp4.safetensors
+    # 7.1 GB, Krea 2 Turbo, KromeRealism
+    - name: KromeRealism-v3-nvfp4.safetensors
+      url: https://civitai.com/api/download/models/3508185?fileId=3422801
+    # 12.5 GB, MiniMax H3 Image 33B, a test measured 48 GB of VRAM, uses qwen3.5_9b_w4a8_gptq and the two files below
+    # - name: minimax_h3_image_pruned_nvfp4.safetensors
+    #   url: https://huggingface.co/Comfy-Org/MiniMax-H3-Image/resolve/main/diffusion_models/minimax_h3_image_pruned_nvfp4.safetensors
+    # 4.7 GB, MOSS Image, Moody Vivid Mix - Moss Image （免费下载 Free Download）
+    - name: Moody-Vivid-Mix-V4.3_00001__clean-fp8.safetensors
+      url: https://civitai.com/api/download/models/3519024?fileId=3437443
+    # 5.4 GB, MOSS-Image 5B, the base of the MOSS LoRAs and checkpoints
+    - name: moss_image_sft_int8_convrot.safetensors
+      url: https://huggingface.co/Comfy-Org/MOSS-Image/resolve/main/diffusion_models/moss_image_sft_int8_convrot.safetensors
+    # 5.4 GB, Anima, Nova Asian AM
+    - name: NovaAsianAMV10.safetensors
+      url: https://civitai.com/api/download/models/3520500
+    # 20.4 GB, Qwen-Image, good text in images, needs qwen_2.5_vl_7b_fp8_scaled and qwen_image_vae
+    # - name: qwen_image_fp8_e4m3fn.safetensors
+    #   url: https://huggingface.co/Comfy-Org/Qwen-Image_ComfyUI/resolve/main/split_files/diffusion_models/qwen_image_fp8_e4m3fn.safetensors
+    # 4.8 GB, MOSS Image, RawLight MOSS
+    - name: rawlight_moss_v2.0_int8.safetensors
+      url: https://civitai.com/api/download/models/3523824?fileId=3442914
+    # 14.3 GB, Wan 2.2 14B video, the two files are used together, slow on 12 GB
+    # - name: wan2.2_t2v_high_noise_14B_fp8_scaled.safetensors
+    #   url: https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/diffusion_models/wan2.2_t2v_high_noise_14B_fp8_scaled.safetensors
+    # 14.3 GB, pair of the high noise file
+    # - name: wan2.2_t2v_low_noise_14B_fp8_scaled.safetensors
+    #   url: https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/diffusion_models/wan2.2_t2v_low_noise_14B_fp8_scaled.safetensors
+    - name: wan2.2_ti2v_5B_fp16.safetensors
+      url: https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/diffusion_models/wan2.2_ti2v_5B_fp16.safetensors
+    # 11.5 GB, ZImageTurbo, Z-Image-Turbo Realism (Merged Checkpoint)
+    - name: z-image-turbo-realism-bf16.safetensors
+      url: https://civitai.com/api/download/models/3515209
+    - name: z_image_turbo_bf16.safetensors
+      url: https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files/diffusion_models/z_image_turbo_bf16.safetensors
+
+  loras:
+    # 88 MB, Anima, Ayumi Yoshida (吉田 歩美) - Detective Conan (Meitantei Conan) (名
+    - name: ayumi_yoshida_v4-anima-jancok.safetensors
+      url: https://civitai.com/api/download/models/3526497
+    # 139 MB, MOSS Image, better asian girls / better cosplay edition
+    - name: better-asian-girls-better-cosplay-edition-moss-image-sft-epoch-10.safetensors
+      url: https://civitai.com/api/download/models/3522826
+    # 218 MB, Krea 2, Smoke_Room's Krea 2 Pinups, pt 2
+    - name: caAshli.safetensors
+      url: https://civitai.com/api/download/models/3517642
+    # 142 MB, MOSS Image, Casual Candid & Ultra Realistic Phone Snap
+    - name: casualcandid_moss.safetensors
+      url: https://civitai.com/api/download/models/3479501
+    # 218 MB, Krea 2, chelley
+    - name: chelley_v1.safetensors
+      url: https://civitai.com/api/download/models/3529184
+    # 218 MB, Krea 2, Conte Spark
+    - name: conteSpark_v1.safetensors
+      url: https://civitai.com/api/download/models/3503039
+    # 130 MB, Illustrious character, the creator disabled downloads through the API, download it by hand
+    # - name: Demo AI Influencer 014 By Stable Yogi.safetensors
+    #   url: https://civitai.com/api/download/models/2097640
+    # 44 MB, Anima, [STYLE] Dragon Ball GT
+    - name: dragon_ball_gt_v1.safetensors
+      url: https://civitai.com/api/download/models/3527332
+    # 436 MB, Krea 2, Fashion Editorial & Poses
+    - name: Fashion_editorial_def.safetensors
+      url: https://civitai.com/api/download/models/3493658
+    # 218 MB, SDXL 1.0, Goat Style, the download is blocked for this key, get it by hand from civitai.com/models/3091623
+    # - name: goatStyle_v1.safetensors
+    #   url: https://civitai.com/api/download/models/3529138
+    # 142 MB, MiniMax H3 Image, H3 Image: Reference Fidelity, needs the MiniMax H3 Image files
+    # - name: H3_Image_Fidelity_E10.safetensors
+    #   url: https://civitai.com/api/download/models/3502897
+    # 404 MB, Ideogram 4.0, HighQuality for all, needs the Ideogram 4 files
+    # - name: HighQuality-ID46-beta.safetensors
+    #   url: https://civitai.com/api/download/models/3527075
+    # 28 MB, Illustrious, [illustrious XL] Homare - Artist Style
+    - name: Homare_illustriousXL.safetensors
+      url: https://civitai.com/api/download/models/3529743
+    # 88 MB, Anima, Horrified Face (tiny pupils, clenched teeth) / 戦慄顔 [Anima]
+    - name: horrorface_anima.safetensors
+      url: https://civitai.com/api/download/models/3512687
+    # 39 MB, Illustrious, 奉仕委員のおしごと Houshi-iin no Oshigoto etou ayane
+    - name: il_etouayane.safetensors
+      url: https://civitai.com/api/download/models/3528244
+    # 88 MB, Anima, Iwao178 - Art Style (Anima)
+    - name: Iwao178Style.safetensors
+      url: https://civitai.com/api/download/models/3514469
+    # 218 MB, Krea 2, Sick Dolls - Kimberly
+    - name: kimberly_krea2_sickollie.safetensors
+      url: https://civitai.com/api/download/models/3516064
+    # 218 MB, Krea 2, retro film look
+    - name: krea_retro_film_v1.safetensors
+      url: https://civitai.com/api/download/models/3455498
+    # 218 MB, Illustrious, Melkor Mancin Style
+    - name: melkorMancinStyle_v4.safetensors
+      url: https://civitai.com/api/download/models/3529406
+    # 218 MB, Krea 2, Mindy Kim Character Lora Krea 2, the download is blocked for this key, get it by hand from civitai.com/models/3085105
+    # - name: mindyKimCharacterLora_v1.safetensors
+    #   url: https://civitai.com/api/download/models/3519402
+    # 592 MB, MiniMax H3, Minimax H3 Turbo LoRas, needs the MiniMax H3 Image files
+    # - name: minimax_h3_turbo_v4_step600_pruned_comfyui.safetensors
+    #   url: https://civitai.com/api/download/models/3202732
+    # 109 MB, Illustrious, Misa - 貸した魔力は【リボ払い】で強制徴収 | kashita maryoku wa "revo barai" d
+    - name: Misa-06.safetensors
+      url: https://civitai.com/api/download/models/3521722
+    # 142 MB, MOSS Image, Aerith from Final Fantasy [IllustriousXL]
+    - name: MOSS-FF7A3r1th.safetensors
+      url: https://civitai.com/api/download/models/3523606
+    # 5 MB, MOSS Image, MOSS-Image-SFT Mini Turbo LoRAs (3/4/8 Steps)
+    - name: moss_image_sft_4step_v2.0_rank1_bf16.safetensors
+      url: https://civitai.com/api/download/models/3507917
+    # 218 MB, Krea 2, MyElizabeth
+    - name: myelizabeth_v1.safetensors
+      url: https://civitai.com/api/download/models/3494161
+    # 218 MB, Illustrious, My Hero Academia Artstyle
+    - name: myHeroAcademia_v1.safetensors
+      url: https://civitai.com/api/download/models/3520464
+    # 218 MB, Illustrious, Nagi (Maitetsu)
+    - name: nagiMaitetsu_05.safetensors
+      url: https://civitai.com/api/download/models/3530507
+    # 569 MB, MiniMax H3, Natural Facial Motion, needs the MiniMax H3 Image files
+    # - name: natural_facial_motion_h3_v1.safetensors
+    #   url: https://civitai.com/api/download/models/3505618
+    # 218 MB, Krea 2, Polaroid Style
+    - name: P0lar0id V1.safetensors
+      url: https://civitai.com/api/download/models/3487897
+    # 88 MB, Anima, pixel art
+    - name: pixel_art.safetensors
+      url: https://civitai.com/api/download/models/3526063
+    # 63 MB, Anima, Femme Soule (ファム・スール) - PUKEY GODDESS SHOT TRICK - Anima / I
+    - name: pukeygoddess-femmesoule-anima-sibob.safetensors
+      url: https://civitai.com/api/download/models/3509920
+    # 567 MB, MOSS Image, PureLens Realism
+    - name: purelens_moss_v2.safetensors
+      url: https://civitai.com/api/download/models/3526176
+    # 218 MB, SDXL 1.0, Reina (Maitetsu) V2
+    - name: reinaMaitetsuV2_v1.safetensors
+      url: https://civitai.com/api/download/models/3529780
+    # 36 MB, MOSS Image, SchmusRealism: 2-in-1 Skin Slider
+    - name: SchmusRealism_SkinSlider_MOSS.safetensors
+      url: https://civitai.com/api/download/models/3490144
+    # 88 MB, Anima, Siglk - Artist
+    - name: Siglk_ANIMAv1.safetensors
+      url: https://civitai.com/api/download/models/3512868
+    # 569 MB, MiniMax H3, Silent Acting H3, needs the MiniMax H3 Image files
+    # - name: Silent_Acting_H3_v1.safetensors
+    #   url: https://civitai.com/api/download/models/3519725
+    # 218 MB, Krea 2, [Anima/MOSS/kr2] sekali_p style
+    - name: skp-d-k2-v1.safetensors
+      url: https://civitai.com/api/download/models/3519606
+    # 218 MB, Krea 2, a fictional person
+    - name: Svjetlana Rybar_000002000.safetensors
+      url: https://civitai.com/api/download/models/3160465
+    # 88 MB, Anima, drawing style
+    - name: takeno_omotistyle_v1_comfy.safetensors
+      url: https://civitai.com/api/download/models/3525307
+    # 218 MB, Krea 2, The THICCCS for Krea 2
+    - name: THICCCS_TheExoticNeighbor.safetensors
+      url: https://civitai.com/api/download/models/3528115
+    # 205 MB, Krea 2, Toned body slider
+    - name: TonedSliderKrea2-T2-clean-x2.safetensors
+      url: https://civitai.com/api/download/models/3505922
+    # 218 MB, Krea 2, Treyarch
+    - name: Treyarch_krea2_3358255_epoch_9.safetensors
+      url: https://civitai.com/api/download/models/3520436
+    # 218 MB, Krea 2, Veya Saki — Japanese Girl Next Door (Krea 2 / MOSS)
+    - name: veyaSaki_v3_krea2.safetensors
+      url: https://civitai.com/api/download/models/3528500
+    # 218 MB, Krea 2, Veya Yasmin — Sunlit Turkish Lifestyle (Krea 2 / MOSS)
+    - name: veyaYasmin_v3_krea2.safetensors
+      url: https://civitai.com/api/download/models/3528511
+    # 35 MB, MOSS Image, VVL Slider: Vivid Vitality and Lively
+    - name: VVL Slider Moss_V1.safetensors
+      url: https://civitai.com/api/download/models/3516869
+    # 35 MB, MOSS Image, Weight Slider
+    - name: weight-06.safetensors
+      url: https://civitai.com/api/download/models/3519925
+
+  text_encoders:
+    # 7.3 GB, text encoder of MOSS-Image and MiniMax H3 Image
+    - name: qwen3.5_9b_w4a8_gptq.safetensors
+      url: https://huggingface.co/Comfy-Org/MOSS-Image/resolve/main/text_encoders/qwen3.5_9b_w4a8_gptq.safetensors
+    # 15.7 GB, text encoder of MiniMax H3 Image
+    # - name: qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors
+    #   url: https://huggingface.co/Comfy-Org/MiniMax-H3-Image/resolve/main/text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors
+    - name: qwen3vl_4b_fp8_scaled.safetensors
+      url: https://huggingface.co/Comfy-Org/Krea-2/resolve/main/text_encoders/qwen3vl_4b_fp8_scaled.safetensors
+    # 9.4 GB, text encoder of Qwen-Image
+    # - name: qwen_2.5_vl_7b_fp8_scaled.safetensors
+    #   url: https://huggingface.co/Comfy-Org/Qwen-Image_ComfyUI/resolve/main/split_files/text_encoders/qwen_2.5_vl_7b_fp8_scaled.safetensors
+    - name: qwen_3_06b_base.safetensors
+      url: https://huggingface.co/circlestone-labs/Anima/resolve/main/split_files/text_encoders/qwen_3_06b_base.safetensors
+    - name: qwen_3_4b.safetensors
+      url: https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files/text_encoders/qwen_3_4b.safetensors
+    - name: t5xxl_fp8_e4m3fn_scaled.safetensors
+      url: https://huggingface.co/comfyanonymous/flux_text_encoders/resolve/main/t5xxl_fp8_e4m3fn_scaled.safetensors
+    - name: umt5_xxl_fp8_e4m3fn_scaled.safetensors
+      url: https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors
+
+  upscale_models:
+    # 28 MB, Upscaler, 4x μScaler
+    - name: 4xMuScaler_RealPLKSR.safetensors
+      url: https://civitai.com/api/download/models/3500476
+
+  vae:
+    - name: ae.safetensors
+      url: https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files/vae/ae.safetensors
+    # 0.25 GB, VAE of MOSS-Image
+    - name: flux2-vae_small.safetensors
+      url: https://huggingface.co/Comfy-Org/MOSS-Image/resolve/main/vae/flux2-vae_small.safetensors
+    # 1.2 GB, VAE of MiniMax H3 Image
+    # - name: minimax_h3_image_vae_fp16.safetensors
+    #   url: https://huggingface.co/Comfy-Org/MiniMax-H3-Image/resolve/main/vae/minimax_h3_image_vae_fp16.safetensors
+    - name: qwen_image_vae.safetensors
+      url: https://huggingface.co/circlestone-labs/Anima/resolve/main/split_files/vae/qwen_image_vae.safetensors
+    - name: wan2.2_vae.safetensors
+      url: https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/vae/wan2.2_vae.safetensors

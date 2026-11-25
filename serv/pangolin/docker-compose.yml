@@ -1,0 +1,81 @@
+# References
+# --------------------
+# https://github.com/fosrl/pangolin
+# https://docs.pangolin.net/self-host/manual/docker-compose
+# https://github.com/fosrl/gerbil
+
+# Pangolin ships as three containers that work together, not a single one.
+# Gerbil owns the host's ports 80, 443 and the WireGuard UDP ports, and Traefik shares its network namespace,
+# so a host running this cannot also run Caddy or any other service on 80/443.
+# The ports below are fixed on purpose, Newt and the client apps expect these exact numbers.
+
+networks:
+  pangolin:
+    name: pangolin
+
+volumes:
+  pangolin-data:
+    name: pangolin-data
+
+services:
+  pangolin-web:
+    image: fosrl/pangolin@sha256:4c584321065bf8b3be177a30592f91e28e088c50ea5b2e3649438c463a13edc3 # 1.28.3
+    container_name: pangolin-web
+    restart: unless-stopped
+    networks:
+      pangolin:
+        aliases:
+          - pangolin
+    volumes:
+      - pangolin-data:/app/config
+      - ./conf/config.yml:/app/config/config.yml:ro
+    environment:
+      TZ: ${TIMEZONE:-America/New_York}
+      # Changing it later makes the stored secrets unreadable.
+      SERVER_SECRET: ${PANGOLIN_SERVER_SECRET:?}
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3001/api/v1/"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+
+  pangolin-gerbil:
+    image: fosrl/gerbil@sha256:03f61662b13d711e2c5f54238deaafe898a718d72dcec38cf0041ad4b932d9d2 # 1.6.1
+    container_name: pangolin-gerbil
+    restart: unless-stopped
+    depends_on:
+      pangolin-web:
+        condition: service_healthy
+    networks:
+      pangolin:
+        aliases:
+          - gerbil
+    command:
+      - --reachableAt=http://gerbil:3004
+      - --generateAndSaveKeyTo=/var/config/key
+      - --remoteConfig=http://pangolin:3001/api/v1/
+    cap_add:
+      - NET_ADMIN
+      - SYS_MODULE
+    volumes:
+      - pangolin-data:/var/config
+    ports:
+      - 51820:51820/udp
+      - 21820:21820/udp
+      # Traefik's ports, it has no network of its own, see "pangolin-traefik".
+      - 80:80
+      - 443:443
+
+  pangolin-traefik:
+    image: traefik@sha256:6f1ea4f510932c13f4ee3fbdefcf84973a9bf0a1d9ac077433d8cd8666bfca93 # v3.7
+    container_name: pangolin-traefik
+    restart: unless-stopped
+    network_mode: service:pangolin-gerbil
+    depends_on:
+      pangolin-web:
+        condition: service_healthy
+    command:
+      - --configFile=/etc/traefik/traefik_config.yml
+    volumes:
+      - ./conf/traefik:/etc/traefik:ro
+      - ./data/letsencrypt:/letsencrypt

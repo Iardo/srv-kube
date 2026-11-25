@@ -1,0 +1,11 @@
+use_default_settings: true
+
+server:
+  limiter: false
+  public_instance: false
+
+search:
+  # "json" is what other apps (Open WebUI, agents) ask for.
+  formats:
+    - html
+    - json

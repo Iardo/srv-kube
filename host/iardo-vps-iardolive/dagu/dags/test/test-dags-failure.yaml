@@ -1,0 +1,3 @@
+steps:
+  - name: fail
+    command: exit 1

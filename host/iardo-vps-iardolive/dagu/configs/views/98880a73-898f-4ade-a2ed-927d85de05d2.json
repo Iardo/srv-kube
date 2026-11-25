@@ -1,0 +1,19 @@
+{
+  "id": "98880a73-898f-4ade-a2ed-927d85de05d2",
+  "name": "healthchecks",
+  "type": "run",
+  "dag_name": "healthcheck-",
+  "interval_days": 1,
+  "pinned": true,
+  "workspace_scope": "all",
+  "run_status": "all",
+  "backfill": "all",
+  "date_mode": "preset",
+  "date_preset": "today",
+  "specific_period": "date",
+  "specific_value": "2026-12-03",
+  "from_date": "2026-12-12T00:00",
+  "created_by": "admin",
+  "created_at": "2026-12-12T20:15:08.90645494Z",
+  "updated_at": "2026-12-12T20:15:08.90645494Z"
+}

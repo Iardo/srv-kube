@@ -1,0 +1,49 @@
+# References
+# --------------------
+# https://github.com/accreleus/quasar
+# https://accreleus.github.io/quasar/install/docker/
+
+# Only the "seed" is declared here, it installs and updates the rest
+# (Postgres, control plane, node agent) itself through the Docker socket,
+# those containers are not part of this stack.
+#
+# The images are given by digest, the seed refuses to run anything else.
+# Pinned to what "latest" resolved to on 2026-12-08 (v0.6.7).
+
+volumes:
+  quasar-machine:
+    # Required by upstream, without the project prefix.
+    name: quasar-machine
+
+services:
+  # One-shot: creates the folders for saves and installed games, owned by the games' user.
+  quasar-init:
+    image: busybox@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec # 1.37.0
+    container_name: quasar-init
+    restart: 'no'
+    command: ["install", "-d", "-m", "0755", "-o", "1000", "-g", "1000", "/var/lib/quasar/homes", "/var/lib/quasar/templates"]
+    volumes:
+      - /var/lib/quasar:/var/lib/quasar
+
+  quasar-seed:
+    image: ghcr.io/accreleus/quasar/quasar-recovery@sha256:d7e0e3b0a8beddc6552b05e0590ad4f1791a32c8a3c6637542f67cc62bc3cd1a # v0.6.7
+    container_name: quasar-seed
+    restart: unless-stopped
+    command: seed
+    depends_on:
+      quasar-init:
+        condition: service_completed_successfully
+    security_opt:
+      - label=disable
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - quasar-machine:/var/lib/quasar-machine:ro
+    environment:
+      QUASAR_ROLE: combined
+      QUASAR_PUBLIC_HOST: ${QUASAR_HOST:-localhost}
+      QUASAR_TLS_PORT: ${QUASAR_WEB_HTTPS:?}
+      QUASAR_HTTP_PORT: ${QUASAR_AGENT_HTTP:?}
+      QUASAR_HOME_ROOT: /var/lib/quasar/homes
+      QUASAR_TEMPLATE_ROOT: /var/lib/quasar/templates
+      QUASAR_CONTROL_PLANE_IMAGE: ghcr.io/accreleus/quasar/quasar-control-plane@sha256:b2e914fcecb5394e0cf9c6b1ff38561a3e3b001cbd6249e9023865d3d249c535 # v0.6.7
+      QUASAR_AGENT_IMAGE: ghcr.io/accreleus/quasar/quasar-node-agent@sha256:38e270fcbdb9894f94feeedbb0476d10c4d017022e6b157400f3a0eea416413f # v0.6.7

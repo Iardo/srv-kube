@@ -1,0 +1,11 @@
+schedule: "15 6 * * *"
+hist_retention_days: 7
+steps:
+  - name: check
+    action: ssh.run
+    with:
+      user: root
+      host: 45.66.136.215
+      key: /home/dagu/.ssh/id_ed25519
+      known_host_file: /home/dagu/.ssh/known_hosts
+      command: "true"

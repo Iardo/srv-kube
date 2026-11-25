@@ -1,0 +1,6 @@
+[[server]]
+name = "iardo-desktop-dev-gnu"
+
+[server.config]
+enabled = false
+address = "https://desktop-dev.iardo.home:9120"

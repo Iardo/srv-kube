@@ -1,0 +1,28 @@
+# References
+# --------------------
+# https://github.com/GameServerManagers/docker-gameserver
+# https://linuxgsm.com
+# https://github.com/GameServerManagers/LinuxGSM/blob/master/lgsm/data/serverlist.csv
+
+# One game server per container, this file ships with Minecraft (Paper) as the example.
+# To run another game, copy the service and pick its image, see "readme.md".
+#
+# "network_mode: host" because each game needs its own set of ports,
+# the ones to open are printed in the container's log after it installs.
+
+volumes:
+  linuxgsm-mc-data:
+    name: linuxgsm-mc-data
+
+services:
+  linuxgsm-mc:
+    # Weekly rebuilt, there are no version tags, pinned to what "mc" resolved to on 2026-12-08.
+    image: ghcr.io/gameservermanagers/gameserver@sha256:05abf6d9ca118896938d971b2cf0538e2f1328eaedb56abea0d0d4e46fd2ff14 # mc
+    container_name: linuxgsm-mc
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - linuxgsm-mc-data:/data
+    environment:
+      TZ: ${TIMEZONE:-America/Panama}
+      UPDATE_CHECK: 60

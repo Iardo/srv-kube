@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>dev.llamaswap</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/Users/iardo/llms/bin/llama-swap</string>
+    <string>--config</string>
+    <string>/Users/iardo/Server/srv-kube/host/iardo-macmini/data/llamacpp/llama-swap.yml</string>
+    <string>--listen</string>
+    <string>0.0.0.0:8080</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>HOME</key>
+    <string>/Users/iardo</string>
+  </dict>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>StandardOutPath</key>
+  <string>/tmp/llama-swap.log</string>
+  <key>StandardErrorPath</key>
+  <string>/tmp/llama-swap.log</string>
+</dict>
+</plist>

@@ -1,0 +1,50 @@
+[[stack]]
+name = "iardo-macmini"
+
+[stack.config]
+server        = "iardo-macmini"
+branch        = "main"
+repo          = "iardo/srv-kube"
+# macOS: "/etc" is root-only and Periphery runs as "iardo", so the clone lives in the home folder.
+clone_path    = "/Users/iardo/Server/srv-kube"
+run_directory = "/Users/iardo/Server/srv-kube"
+
+# One-shot jobs that exit 0 by design after doing their work (seeding, migrations)
+# without this Komodo flags them as unhealthy for exiting.
+ignore_services = [
+    "dozzle-init",
+]
+
+file_paths = [
+    "host/iardo-macmini/komodo-dpl.yml",
+    "host/iardo-macmini/komodo-override.yml",
+]
+
+additional_env_files = [
+    # HOST
+    { track = true,  path = "host/iardo-macmini/.env" },
+    { track = false, path = "host/iardo-macmini/.env-secrets" },
+    { track = false, path = "host/iardo-macmini/.env-secrets.local" },
+]
+
+pre_deploy.shell_mode = false
+pre_deploy.command = """
+    [ -f host/iardo-macmini/.env-secrets.local ] || cp host/iardo-macmini/.env-secrets host/iardo-macmini/.env-secrets.local
+
+    bash utils/task/task-secrets-sync.sh host/iardo-macmini/.env-secrets host/iardo-macmini/.env-secrets.local
+    bash utils/task/task-secrets-fill.sh host/iardo-macmini/.env-secrets.local
+
+    # Caddy: rebuilt here from this host's own live secrets, instead of trusting
+    # whatever got committed from a developer's local ".env-secrets.local",
+    # which can drift from the real ones. See "serv/caddy/readme.md".
+    bash utils/task/task-caddyfile-build.sh host/iardo-macmini
+
+    # Caddy bind-mounts a single file, restart it only if it changed.
+    bash utils/task/task-container-restart-if-changed.sh \
+        host/iardo-macmini/caddyfile host/iardo-macmini/.caddyfile.sha256 \
+        caddy-web caddy-ui-backend caddy-ui-frontend
+
+    bash serv/openhands/task/task-set-agent.sh
+    bash serv/openwebui/task/task-set-config.sh
+    bash serv/zeroclaw/task/task-set-model.sh
+"""

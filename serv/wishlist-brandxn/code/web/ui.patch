@@ -1,0 +1,1265 @@
+diff --git a/server/db.js b/server/db.js
+index d710297..6a3419c 100644
+--- a/server/db.js
++++ b/server/db.js
+@@ -90,6 +90,26 @@ const migrations = [
+   CREATE INDEX price_history_item ON price_history(item_id);
+   CREATE TABLE kv (key TEXT PRIMARY KEY, value TEXT);
+   `,
++  `
++  CREATE TABLE virtual_lists (
++    id TEXT PRIMARY KEY,
++    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
++    name TEXT NOT NULL,
++    emoji TEXT,
++    color TEXT,
++    position INTEGER NOT NULL DEFAULT 0,
++    created_at INTEGER NOT NULL,
++    updated_at INTEGER NOT NULL
++  );
++  CREATE INDEX virtual_lists_user ON virtual_lists(user_id);
++  CREATE TABLE virtual_list_items (
++    virtual_list_id TEXT NOT NULL REFERENCES virtual_lists(id) ON DELETE CASCADE,
++    item_id TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
++    added_at INTEGER NOT NULL,
++    PRIMARY KEY (virtual_list_id, item_id)
++  );
++  CREATE INDEX virtual_list_items_item ON virtual_list_items(item_id);
++  `,
+ ];
+ 
+ const version = db.prepare('PRAGMA user_version').get().user_version;
+diff --git a/server/index.js b/server/index.js
+index 4907468..8bf84a3 100644
+--- a/server/index.js
++++ b/server/index.js
+@@ -59,6 +59,31 @@ function listJson(l) {
+   };
+ }
+ 
++function virtualListJson(v, itemIds = []) {
++  return { id: v.id, name: v.name, emoji: v.emoji, color: v.color, position: v.position, itemIds, createdAt: v.created_at, updatedAt: v.updated_at };
++}
++
++function virtualListsFor(userId) {
++  const rows = all('SELECT * FROM virtual_lists WHERE user_id = ? ORDER BY position, created_at', userId);
++  const members = all(
++    `SELECT m.virtual_list_id, m.item_id FROM virtual_list_items m
++     JOIN virtual_lists v ON v.id = m.virtual_list_id WHERE v.user_id = ? ORDER BY m.added_at`,
++    userId,
++  );
++  const map = new Map(rows.map((v) => [v.id, []]));
++  for (const m of members) map.get(m.virtual_list_id)?.push(m.item_id);
++  return rows.map((v) => virtualListJson(v, map.get(v.id)));
++}
++
++function ownVirtualList(req) {
++  const row = get('SELECT * FROM virtual_lists WHERE id = ? AND user_id = ?', req.params.id, req.user.id);
++  return row || fail(404, 'Virtual list not found');
++}
++
++function virtualListById(userId, virtualId) {
++  return virtualListsFor(userId).find((v) => v.id === virtualId);
++}
++
+ function itemJson(r, tags = []) {
+   return {
+     id: r.id, listId: r.list_id, url: r.url, title: r.title, brand: r.brand, siteName: r.site_name, domain: r.domain,
+@@ -277,6 +302,7 @@ api.get('/bootstrap', wrap(async (req, res) => {
+   res.json({
+     user: userJson(req.user),
+     lists: lists.map(listJson),
++    virtualLists: virtualListsFor(req.user.id),
+     items: rows.map((r) => itemJson(r, tags.get(r.id))),
+     rates: await getRates(),
+     server: {
+@@ -390,6 +416,59 @@ api.delete('/lists/:id', wrap(async (req, res) => {
+   res.json({ ok: true });
+ }));
+ 
++/* virtual lists: saved groupings of items, the items stay in their real lists */
++
++api.post('/virtual-lists', (req, res) => {
++  const pos = get('SELECT COALESCE(MAX(position), 0) + 1 AS p FROM virtual_lists WHERE user_id = ?', req.user.id).p;
++  const virtualId = id();
++  run(
++    'INSERT INTO virtual_lists (id, user_id, name, emoji, color, position, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
++    virtualId, req.user.id, str(req.body?.name, 80) || 'New Virtual List', str(req.body?.emoji, 16) || '🧺', str(req.body?.color, 20) || 'blue', pos, now(), now(),
++  );
++  emit(req.user.id, { what: 'lists' });
++  res.json({ virtualList: virtualListById(req.user.id, virtualId) });
++});
++
++api.patch('/virtual-lists/:id', (req, res) => {
++  const v = ownVirtualList(req);
++  const b = req.body || {};
++  const fields = { updated_at: now() };
++  if (b.name !== undefined) fields.name = str(b.name, 80) || v.name;
++  if (b.emoji !== undefined) fields.emoji = str(b.emoji, 16);
++  if (b.color !== undefined) fields.color = str(b.color, 20);
++  update('virtual_lists', v.id, fields);
++  emit(req.user.id, { what: 'lists' });
++  res.json({ virtualList: virtualListById(req.user.id, v.id) });
++});
++
++api.delete('/virtual-lists/:id', (req, res) => {
++  const v = ownVirtualList(req);
++  run('DELETE FROM virtual_lists WHERE id = ?', v.id);
++  emit(req.user.id, { what: 'lists' });
++  res.json({ ok: true });
++});
++
++api.post('/virtual-lists/:id/items', (req, res) => {
++  const v = ownVirtualList(req);
++  const ids = Array.isArray(req.body?.itemIds) ? req.body.itemIds.slice(0, 1000) : [];
++  tx(() => {
++    for (const itemId of ids) {
++      if (get('SELECT 1 FROM items WHERE id = ? AND user_id = ?', itemId, req.user.id)) {
++        run('INSERT OR IGNORE INTO virtual_list_items (virtual_list_id, item_id, added_at) VALUES (?, ?, ?)', v.id, itemId, now());
++      }
++    }
++  });
++  emit(req.user.id, { what: 'lists' });
++  res.json({ virtualList: virtualListById(req.user.id, v.id) });
++});
++
++api.delete('/virtual-lists/:id/items/:itemId', (req, res) => {
++  const v = ownVirtualList(req);
++  run('DELETE FROM virtual_list_items WHERE virtual_list_id = ? AND item_id = ?', v.id, req.params.itemId);
++  emit(req.user.id, { what: 'lists' });
++  res.json({ virtualList: virtualListById(req.user.id, v.id) });
++});
++
+ /* items */
+ 
+ api.post('/items', wrap(async (req, res) => {
+diff --git a/web/src/format.js b/web/src/format.js
+index 29e1bb4..8c4d26d 100644
+--- a/web/src/format.js
++++ b/web/src/format.js
+@@ -1,3 +1,4 @@
++import { COLORS } from './theme.js';
+ export const CURRENCIES = [
+   'USD', 'EUR', 'GBP', 'CAD', 'AUD', 'NZD', 'JPY', 'CNY', 'INR', 'CHF', 'SEK', 'NOK', 'DKK', 'ISK', 'PLN', 'CZK', 'HUF',
+   'RON', 'BGN', 'MXN', 'BRL', 'ARS', 'CLP', 'COP', 'PEN', 'ZAR', 'SGD', 'HKD', 'TWD', 'KRW', 'THB', 'PHP', 'IDR', 'MYR',
+@@ -14,6 +15,9 @@ export function currencyName(code) {
+   }
+ }
+ 
++// Empty follows the browser language.
++const LOCALE = import.meta.env.VITE_LOCALE || undefined;
++
+ const fmtCache = new Map();
+ export function money(amount, currency = 'USD', { compact = false } = {}) {
+   if (amount == null || Number.isNaN(amount)) return '—';
+@@ -21,13 +25,13 @@ export function money(amount, currency = 'USD', { compact = false } = {}) {
+   let f = fmtCache.get(key);
+   if (!f) {
+     try {
+-      f = new Intl.NumberFormat(undefined, {
++      f = new Intl.NumberFormat(LOCALE, {
+         style: 'currency',
+         currency,
+         ...(compact ? { notation: 'compact', maximumFractionDigits: 1 } : {}),
+       });
+     } catch {
+-      f = new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' });
++      f = new Intl.NumberFormat(LOCALE, { style: 'currency', currency: 'USD' });
+     }
+     fmtCache.set(key, f);
+   }
+@@ -52,11 +56,16 @@ export function convert(amount, from, to, rates) {
+ }
+ 
+ /** Totals for a set of items, in the viewer's currency. */
+-export function totals(items, currency, rates) {
++export function totals(items, currency, rates, consumables = {}) {
+   let total = 0, purchased = 0, count = 0, bought = 0, unpriced = 0, unconverted = 0;
+   for (const it of items) {
+     const qty = it.quantity || 1;
+-    if (it.purchased) bought++;
++    const times = consumables[it.id];
++    const is_consumable = times != null;
++    if (is_consumable) {
++      count++;
++      if (times > 0) bought++;
++    } else if (it.purchased) bought++;
+     else count++;
+     if (it.price == null) {
+       if (!it.purchased) unpriced++;
+@@ -67,7 +76,10 @@ export function totals(items, currency, rates) {
+       unconverted++;
+       continue;
+     }
+-    if (it.purchased) purchased += v;
++    if (is_consumable) {
++      total += v;
++      purchased += v * times;
++    } else if (it.purchased) purchased += v;
+     else total += v;
+   }
+   return { total, purchased, count, bought, unpriced, unconverted };
+@@ -125,7 +137,11 @@ export const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+ 
+ // Stable colour for a tag name.
+ const TAG_COLORS = ['#007AFF', '#AF52DE', '#FF2D55', '#FF9500', '#34C759', '#30B0C7', '#5856D6', '#A2845E', '#FF3B30', '#00C7BE'];
++let TAG_OVERRIDES = {};
++export const setTagColors = (map) => { TAG_OVERRIDES = map || {}; };
+ export function tagColor(name = '') {
++  const chosen = COLORS[TAG_OVERRIDES[name.toLowerCase()]];
++  if (chosen) return chosen[0];
+   let h = 0;
+   for (const c of name.toLowerCase()) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+   return TAG_COLORS[h % TAG_COLORS.length];
+@@ -137,3 +153,17 @@ export function extractUrl(text = '') {
+   const t = text.trim();
+   return /^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(t) ? `https://${t}` : null;
+ }
++
++export const LIST_SORTS = [
++  { id: 'manual', label: 'Manual' },
++  { id: 'name-asc', label: 'Name (A-Z)' },
++  { id: 'name-desc', label: 'Name (Z-A)' },
++];
++
++export const NATURAL_SORT = { numeric: true, sensitivity: 'base' };
++
++export function sortLists(lists, mode = 'manual') {
++  if (mode !== 'name-asc' && mode !== 'name-desc') return lists;
++  const direction = mode === 'name-asc' ? 1 : -1;
++  return [...lists].sort((a, b) => direction * a.name.localeCompare(b.name, undefined, NATURAL_SORT));
++}
+diff --git a/web/src/screens/ItemSheets.jsx b/web/src/screens/ItemSheets.jsx
+index 79b1185..3d00e84 100644
+--- a/web/src/screens/ItemSheets.jsx
++++ b/web/src/screens/ItemSheets.jsx
+@@ -1,5 +1,5 @@
+ import { useEffect, useMemo, useRef, useState } from 'react';
+-import { useStore, getState, nav as navState, addItem, updateItem } from '../store.js';
++import { useStore, getState, nav as navState, addItem, updateItem, setConsumable } from '../store.js';
+ import { api } from '../api.js';
+ import { colorOf, useDark } from '../theme.js';
+ import {
+@@ -7,7 +7,7 @@ import {
+ } from '../ui.jsx';
+ import { Icon } from '../icons.jsx';
+ import {
+-  CURRENCIES, money, convert, extractUrl, timeAgo, tagColor, fromGrams, toGrams, fromCm, toCm, currencySymbol,
++  CURRENCIES, money, convert, extractUrl, timeAgo, tagColor, fromGrams, toGrams, fromCm, toCm, currencySymbol, sortLists,
+ } from '../format.js';
+ import { refreshPrice, confirmDeleteItem } from './ListDetail.jsx';
+ 
+@@ -18,7 +18,9 @@ export function openAddSheet(url = '', { listId, autoSubmit = false, html } = {}
+ }
+ 
+ function AddItemSheet({ initialUrl, listId, autoSubmit, html, close }) {
+-  const lists = useStore((s) => s.lists);
++  const raw_lists = useStore((s) => s.lists);
++  const list_sort = useStore((s) => s.user.settings.listSort);
++  const lists = useMemo(() => sortLists(raw_lists, list_sort), [raw_lists, list_sort]);
+   const dark = useDark();
+   const [url, setUrl] = useState(initialUrl);
+   const [target, setTarget] = useState(listId || navState.activeListId || lists[0]?.id);
+@@ -188,12 +190,15 @@ function initialForm(item, units) {
+ 
+ function ItemEditor({ itemId, justAdded, close }) {
+   const item = useStore((s) => s.items.find((i) => i.id === itemId));
+-  const lists = useStore((s) => s.lists);
++  const raw_lists = useStore((s) => s.lists);
++  const list_sort = useStore((s) => s.user.settings.listSort);
++  const lists = useMemo(() => sortLists(raw_lists, list_sort), [raw_lists, list_sort]);
+   const rates = useStore((s) => s.rates);
+   const { currency, units } = useStore((s) => s.user.settings);
+   const [form, setForm] = useState(() => (item ? initialForm(item, units) : null));
+   const [busy, setBusy] = useState(false);
+   const [refreshing, setRefreshing] = useState(false);
++  const consumable = useStore((s) => s.user.settings.consumables?.[itemId]) != null;
+   const [history, setHistory] = useState([]);
+ 
+   useEffect(() => {
+@@ -331,6 +336,7 @@ function ItemEditor({ itemId, justAdded, close }) {
+         <Group>
+           <Row icon="starFill" iconBg="var(--orange)" title="Favorite" right={<Toggle checked={item.favorite} onChange={toggle('favorite')} label="Favorite" />} />
+           <Row icon="check" iconBg="var(--green)" title="Purchased" right={<Toggle checked={item.purchased} onChange={toggle('purchased')} label="Purchased" />} />
++          <Row icon="refresh" iconBg="var(--red)" title="Consumable" right={<Toggle checked={consumable} onChange={(v) => setConsumable(item.id, v).catch((err) => toast(err.message, { error: true }))} label="Consumable" />} />
+           <Field label="List">
+             <select className="row-input" value={form.listId} onChange={set('listId')}>
+               {lists.map((l) => (
+@@ -363,7 +369,7 @@ function ItemEditor({ itemId, justAdded, close }) {
+         <Group header="Notes">
+           <div className="row">
+             <div className="row-main">
+-              <textarea className="row-input" value={form.notes} onChange={set('notes')} placeholder="Colour, size, gift ideas…" />
++              <textarea className="row-input" style={{ minHeight: 200 }} value={form.notes} onChange={set('notes')} placeholder="Colour, size, gift ideas…" />
+             </div>
+           </div>
+         </Group>
+diff --git a/web/src/screens/ListDetail.jsx b/web/src/screens/ListDetail.jsx
+index 5d98dcf..ad93563 100644
+--- a/web/src/screens/ListDetail.jsx
++++ b/web/src/screens/ListDetail.jsx
+@@ -1,13 +1,14 @@
+ import { useCallback, useEffect, useMemo, useState } from 'react';
+-import { useStore, nav as navState, updateItem, deleteItem, refreshItem, updateSettings, getState } from '../store.js';
++import { useStore, nav as navState, updateItem, deleteItem, refreshItem, updateSettings, getState, buyAgain, removeFromVirtualList } from '../store.js';
+ import { colorOf, useDark } from '../theme.js';
+ import {
+   Page, Group, GlassButton, SearchField, ProductImage, Empty, useNav, useLongPress, contextMenu, actionSheet, confirmAlert, toast,
+ } from '../ui.jsx';
+ import { Icon } from '../icons.jsx';
+-import { money, convert, totals, priceDrop, plural, tagColor } from '../format.js';
++import { money, convert, totals, priceDrop, plural, tagColor, sortLists, NATURAL_SORT } from '../format.js';
+ import { openAddSheet, openItemEditor } from './ItemSheets.jsx';
+ import { openListEditor, openShareSheet, confirmDeleteList } from './ListSheets.jsx';
++import { VirtualBadge, openAddToVirtual, openItemPicker, confirmDeleteVirtual } from './VirtualSheets.jsx';
+ 
+ const SMART = {
+   all: { name: 'All Items', icon: 'bag', color: 'blue' },
+@@ -26,7 +27,8 @@ const SORTS = [
+ 
+ export const openLink = (item) => window.open(item.url, '_blank', 'noopener,noreferrer');
+ 
+-export default function ListDetail({ listId, smart, tag }) {
++export default function ListDetail({ listId, smart, tag, virtualId }) {
++  const virtual = useStore((s) => (virtualId ? s.virtualLists.find((v) => v.id === virtualId) : null));
+   const list = useStore((s) => (listId ? s.lists.find((l) => l.id === listId) : null));
+   const items = useStore((s) => s.items);
+   const rates = useStore((s) => s.rates);
+@@ -48,23 +50,33 @@ export default function ListDetail({ listId, smart, tag }) {
+   }, [listId, nav.isTop]);
+ 
+   useEffect(() => {
+-    if (listId && !list && nav.isTop) nav.pop();
+-  }, [listId, list, nav]);
++    if (((listId && !list) || (virtualId && !virtual)) && nav.isTop) nav.pop();
++  }, [listId, list, virtualId, virtual, nav]);
+ 
+-  const meta = list
++  const consumables = useStore((s) => s.user.settings.consumables) || {};
++
++  const meta = virtual
++    ? { name: virtual.name, emoji: virtual.emoji, color: colorOf(virtual.color, dark) }
++    : list
+     ? { name: list.name, emoji: list.emoji, color: colorOf(list.color, dark) }
+     : tag
+       ? { name: tag, icon: 'tagFill', color: tagColor(tag) }
+-      : { ...SMART[smart], color: colorOf(SMART[smart].color, dark) };
++      : SMART[smart]
++        ? { ...SMART[smart], color: colorOf(SMART[smart].color, dark) }
++        : { name: '', color: colorOf('graphite', dark) };
+ 
+   const base = useMemo(() => {
++    if (virtualId) {
++      const member_ids = new Set(virtual?.itemIds);
++      return items.filter((i) => member_ids.has(i.id));
++    }
+     if (listId) return items.filter((i) => i.listId === listId);
+     if (tag) return items.filter((i) => i.tags.some((t) => t.name.toLowerCase() === tag.toLowerCase()));
+     if (smart === 'favorites') return items.filter((i) => i.favorite);
+     if (smart === 'drops') return items.filter((i) => priceDrop(i) > 0 && !i.purchased);
+-    if (smart === 'purchased') return items.filter((i) => i.purchased);
++    if (smart === 'purchased') return items.filter((i) => i.purchased || consumables[i.id] != null);
+     return items;
+-  }, [items, listId, tag, smart]);
++  }, [items, listId, virtualId, virtual, tag, smart, consumables]);
+ 
+   const tagCounts = useMemo(() => {
+     const m = new Map();
+@@ -84,17 +96,17 @@ export default function ListDetail({ listId, smart, tag }) {
+       added: (a, b) => b.createdAt - a.createdAt,
+       'price-asc': (a, b) => (value(a) ?? Infinity) - (value(b) ?? Infinity),
+       'price-desc': (a, b) => (value(b) ?? -Infinity) - (value(a) ?? -Infinity),
+-      name: (a, b) => (a.title || '').localeCompare(b.title || ''),
+-      store: (a, b) => (a.siteName || a.domain || '').localeCompare(b.siteName || b.domain || '') || b.createdAt - a.createdAt,
++      name: (a, b) => (a.title || '').localeCompare(b.title || '', undefined, NATURAL_SORT),
++      store: (a, b) => (a.siteName || a.domain || '').localeCompare(b.siteName || b.domain || '', undefined, NATURAL_SORT) || b.createdAt - a.createdAt,
+     }[sort] || (() => 0);
+     out = [...out].sort((a, b) => (b.favorite - a.favorite) * (sort === 'added' ? 1 : 0) || cmp(a, b));
+     return out;
+   }, [base, query, tagFilter, sort, currency, rates]);
+ 
+   const splitBought = smart !== 'purchased';
+-  const open = splitBought ? visible.filter((i) => !i.purchased) : visible;
+-  const bought = splitBought ? visible.filter((i) => i.purchased) : [];
+-  const t = totals(base, currency, rates);
++  const open = splitBought ? visible.filter((i) => !i.purchased || consumables[i.id] != null) : visible;
++  const bought = splitBought ? visible.filter((i) => i.purchased || consumables[i.id] != null) : [];
++  const t = totals(base, currency, rates, consumables);
+ 
+   const sortMenu = () =>
+     actionSheet({
+@@ -102,6 +114,17 @@ export default function ListDetail({ listId, smart, tag }) {
+       actions: SORTS.map((s) => ({ label: s.label, checked: s.id === sort, onSelect: () => updateSettings({ sort: s.id }) })),
+     });
+ 
++  const virtualMenu = () =>
++    actionSheet({
++      title: virtual.name,
++      actions: [
++        { label: 'Add Items…', onSelect: () => openItemPicker(virtual.id) },
++        { label: 'Edit Virtual List', onSelect: () => openListEditor(virtual, { virtual: true }) },
++        { label: 'Sort By…', onSelect: sortMenu },
++        { label: 'Delete Virtual List', destructive: true, onSelect: () => confirmDeleteVirtual(virtual, () => nav.pop()) },
++      ],
++    });
++
+   const listMenu = () =>
+     actionSheet({
+       title: list.name,
+@@ -113,35 +136,38 @@ export default function ListDetail({ listId, smart, tag }) {
+       ],
+     });
+ 
+-  const cardProps = { currency, rates, showConverted, showList: !listId };
+-  const renderItems = (arr) =>
++  const cardProps = { currency, rates, showConverted, showList: !listId, virtual_id: virtualId };
++  const renderItems = (arr, in_bought = smart === 'purchased') =>
+     layout === 'rows' ? (
+       <Group className="item-rows">
+         {arr.map((i) => (
+-          <ItemRow key={i.id} item={i} {...cardProps} />
++          <ItemRow key={i.id} item={i} in_bought={in_bought} {...cardProps} />
+         ))}
+       </Group>
+     ) : (
+       <div className="grid">
+         {arr.map((i) => (
+-          <ItemCard key={i.id} item={i} {...cardProps} />
++          <ItemCard key={i.id} item={i} in_bought={in_bought} {...cardProps} />
+         ))}
+       </div>
+     );
+ 
+   return (
+     <Page
++      wide
+       title={meta.name}
+       titleNode={
+         <>
+           {meta.emoji && <span className="emoji">{meta.emoji}</span>}
+           {meta.name}
++          {virtual && <VirtualBadge />}
+         </>
+       }
+       right={
+         <>
+           {list && <GlassButton icon="plus" title="Add item" onClick={() => openAddSheet('', { listId })} />}
+-          <GlassButton icon="ellipsis" title="More" onClick={list ? listMenu : sortMenu} />
++          {virtual && <GlassButton icon="plus" title="Add items" onClick={() => openItemPicker(virtual.id)} />}
++          <GlassButton icon="ellipsis" title="More" onClick={virtual ? virtualMenu : list ? listMenu : sortMenu} />
+         </>
+       }
+     >
+@@ -154,6 +180,7 @@ export default function ListDetail({ listId, smart, tag }) {
+               <span>{plural(smart === 'purchased' ? t.bought : t.count, 'item')}</span>
+               {smart !== 'purchased' && t.bought > 0 && <span>{money(t.purchased, currency)} purchased</span>}
+               {list?.shareToken && <span>· Shared</span>}
++              {virtual && <span>· Virtual</span>}
+             </div>
+             {(t.unpriced > 0 || t.unconverted > 0) && (
+               <div className="hero-note">
+@@ -188,9 +215,11 @@ export default function ListDetail({ listId, smart, tag }) {
+         {base.length === 0 ? (
+           <Empty
+             icon={meta.icon || 'bag'}
+-            title={list ? 'Nothing here yet' : smart === 'drops' ? 'No price drops yet' : 'Nothing here'}
++            title={list || virtual ? 'Nothing here yet' : smart === 'drops' ? 'No price drops yet' : 'Nothing here'}
+             text={
+-              list
++              virtual
++                ? 'Use the + button to pick items from your other lists. They stay in their own lists.'
++                : list
+                 ? 'Paste a link to any product page and it will appear here with its photo, price and store.'
+                 : smart === 'drops'
+                   ? "Prices are re-checked in the background. When something gets cheaper, it'll show up here."
+@@ -216,7 +245,7 @@ export default function ListDetail({ listId, smart, tag }) {
+                   Purchased <span className="muted" style={{ fontWeight: 500 }}>{bought.length}</span>
+                   <Icon name="chevronDown" size={18} weight={2.8} />
+                 </button>
+-                {showBought && renderItems(bought)}
++                {showBought && renderItems(bought, true)}
+               </>
+             )}
+           </>
+@@ -241,7 +270,16 @@ export function PriceTag({ item, currency, rates, showConverted }) {
+   );
+ }
+ 
+-function useItemMenu(item, readOnly) {
++function BuyAgain({ item, count }) {
++  return (
++    <div className="buy-again" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
++      <span>Bought ×{count}</span>
++      <button className="buy-again-btn" onClick={() => buyAgain(item.id).catch(fail)}>Buy again</button>
++    </div>
++  );
++}
++
++function useItemMenu(item, readOnly, virtual_id) {
+   return useCallback(() => {
+     if (readOnly) return openLink(item);
+     const lists = getState().lists;
+@@ -262,21 +300,24 @@ function useItemMenu(item, readOnly) {
+         { label: item.purchased ? 'Mark as Not Purchased' : 'Mark as Purchased', icon: item.purchased ? 'bag' : 'check', onSelect: () => updateItem(item.id, { purchased: !item.purchased }).catch(fail) },
+         { label: item.favorite ? 'Remove from Favorites' : 'Add to Favorites', icon: item.favorite ? 'star' : 'starFill', onSelect: () => updateItem(item.id, { favorite: !item.favorite }).catch(fail) },
+         lists.length > 1 && { label: 'Move to List…', icon: 'folder', onSelect: () => moveItem(item) },
++        { label: 'Add to Virtual List…', icon: 'folder', onSelect: () => openAddToVirtual(item) },
++        virtual_id && { label: 'Remove from Virtual List', icon: 'x', onSelect: () => removeFromVirtualList(virtual_id, item.id).catch(fail) },
+         { label: 'Refresh Price', icon: 'refresh', onSelect: () => refreshPrice(item) },
+         { label: 'Copy Link', icon: 'copy', gap: true, onSelect: () => navigator.clipboard?.writeText(item.url).then(() => toast('Link copied')) },
+         { label: 'Delete', icon: 'trash', destructive: true, onSelect: () => confirmDeleteItem(item) },
+       ],
+     });
+-  }, [item, readOnly]);
++  }, [item, readOnly, virtual_id]);
+ }
+ 
+ const fail = (err) => toast(err.message, { error: true });
+ 
+ function moveItem(item) {
+-  const { lists } = getState();
++  const { lists, user } = getState();
+   actionSheet({
+     title: 'Move to List',
+-    actions: lists.map((l) => ({
++    align: 'left',
++    actions: sortLists(lists, user.settings.listSort).map((l) => ({
+       label: `${l.emoji || ''} ${l.name}`.trim(),
+       checked: l.id === item.listId,
+       onSelect: () => l.id !== item.listId && updateItem(item.id, { listId: l.id }).then(() => toast(`Moved to ${l.name}`)).catch(fail),
+@@ -305,13 +346,14 @@ export async function confirmDeleteItem(item, after) {
+   return true;
+ }
+ 
+-export function ItemCard({ item, currency, rates, showConverted, readOnly }) {
+-  const menu = useItemMenu(item, readOnly);
++export function ItemCard({ item, currency, rates, showConverted, readOnly, in_bought, virtual_id }) {
++  const bought_count = useStore((s) => s.user?.settings?.consumables?.[item.id]);
++  const menu = useItemMenu(item, readOnly, virtual_id);
+   const press = useLongPress(menu);
+   const drop = priceDrop(item);
+   return (
+     <div
+-      className={`card ${item.purchased ? 'purchased' : ''}`}
++      className={`card ${item.purchased ? 'purchased' : ''} ${bought_count != null ? 'consumable' : ''}`}
+       {...(readOnly ? {} : press)}
+       onClick={() => openLink(item)}
+       onKeyDown={(e) => e.key === 'Enter' && openLink(item)}
+@@ -352,17 +394,19 @@ export function ItemCard({ item, currency, rates, showConverted, readOnly }) {
+           <PriceTag item={item} currency={currency} rates={rates} showConverted={showConverted} />
+           <span className="site">{item.siteName || item.domain}</span>
+         </div>
++        {in_bought && bought_count != null && !readOnly && <BuyAgain item={item} count={bought_count} />}
+       </div>
+     </div>
+   );
+ }
+ 
+-function ItemRow({ item, currency, rates, showConverted }) {
+-  const menu = useItemMenu(item);
++function ItemRow({ item, currency, rates, showConverted, in_bought, virtual_id }) {
++  const bought_count = useStore((s) => s.user?.settings?.consumables?.[item.id]);
++  const menu = useItemMenu(item, false, virtual_id);
+   const press = useLongPress(menu);
+   const drop = priceDrop(item);
+   return (
+-    <div className="row tappable" style={{ cursor: 'pointer', opacity: item.purchased ? 0.55 : 1 }} {...press} onClick={() => openLink(item)} role="link" tabIndex={0}>
++    <div className={`row tappable ${bought_count != null ? 'consumable' : ''}`} style={{ cursor: 'pointer', opacity: item.purchased ? 0.55 : 1 }} {...press} onClick={() => openLink(item)} role="link" tabIndex={0}>
+       <div className="thumb">
+         <ProductImage src={item.image} fallback={item.brand || item.title} />
+       </div>
+@@ -377,6 +421,7 @@ function ItemRow({ item, currency, rates, showConverted }) {
+         </div>
+         <div className="item-row-price">
+           <PriceTag item={item} currency={currency} rates={rates} showConverted={showConverted} />
++          {in_bought && bought_count != null && <BuyAgain item={item} count={bought_count} />}
+         </div>
+         <button className="glass-btn icon" style={{ width: 34, height: 34, minWidth: 34, background: 'var(--fill-3)', boxShadow: 'none' }} aria-label="More options" onClick={(e) => (e.stopPropagation(), menu())} onPointerDown={(e) => e.stopPropagation()}>
+           <Icon name="ellipsis" size={16} />
+diff --git a/web/src/screens/ListSheets.jsx b/web/src/screens/ListSheets.jsx
+index 9212519..a44a634 100644
+--- a/web/src/screens/ListSheets.jsx
++++ b/web/src/screens/ListSheets.jsx
+@@ -1,22 +1,23 @@
+ import { useState } from 'react';
+-import { createList, deleteList, shareList, updateList, reorderLists, getState, useStore } from '../store.js';
++import { createVirtualList, updateVirtualList, createList, deleteList, shareList, updateList, reorderLists, updateSettings, getState, useStore } from '../store.js';
+ import { COLORS, colorOf, useDark } from '../theme.js';
+ import { Group, Row, Toggle, SheetHeader, GlassButton, presentSheet, confirmAlert, toast } from '../ui.jsx';
+ import { Icon } from '../icons.jsx';
+-import { plural } from '../format.js';
++import { plural, sortLists } from '../format.js';
+ 
+ const EMOJIS = [
+   '🎁', '🛍️', '🛒', '❤️', '⭐️', '🎄', '🎂', '🎉', '💍', '💎', '👗', '👟', '👜', '🧥', '👕', '👖', '🕶️', '⌚️', '💄', '🧴',
+   '💻', '📱', '🎧', '📷', '🎮', '📚', '🏠', '🛋️', '🪴', '🍳', '☕️', '🍷', '🧸', '👶', '🐶', '🐱', '⚽️', '🚲', '🏕️', '✈️',
+   '🧳', '🚗', '🔧', '🎨', '🎸', '💡', '🌸', '🦄', '🏋️', '🎿', '🏄', '⛳️',
++  '📦', '🖥️', '🧰', '🗃️', '📁', '🗂️', '🎎', '🤖', '🔌', '🔋', '🖨️', '🕹️', '🎲', '🧩', '🎵', '🎬', '🛠️', '🔬', '🧪', '💾',
+ ];
+ 
+-export const openListEditor = (list) => presentSheet(({ close }) => <ListEditor list={list} close={close} />);
++export const openListEditor = (list, { virtual = false } = {}) => presentSheet(({ close }) => <ListEditor list={list} virtual={virtual} close={close} />);
+ 
+-function ListEditor({ list, close }) {
++function ListEditor({ list, virtual, close }) {
+   const dark = useDark();
+   const [name, setName] = useState(list?.name || '');
+-  const [emoji, setEmoji] = useState(list?.emoji || '🎁');
++  const [emoji, setEmoji] = useState(list?.emoji || (virtual ? '🧺' : '🎁'));
+   const [color, setColor] = useState(list?.color || 'blue');
+   const [busy, setBusy] = useState(false);
+   const c = colorOf(color, dark);
+@@ -25,7 +26,8 @@ function ListEditor({ list, close }) {
+     setBusy(true);
+     try {
+       const data = { name: name.trim(), emoji, color };
+-      close(list ? await updateList(list.id, data) : await createList(data));
++      const [update, create] = virtual ? [updateVirtualList, createVirtualList] : [updateList, createList];
++      close(list ? await update(list.id, data) : await create(data));
+     } catch (err) {
+       toast(err.message, { error: true });
+       setBusy(false);
+@@ -36,7 +38,7 @@ function ListEditor({ list, close }) {
+     <>
+       <SheetHeader
+         left={<GlassButton icon="x" title="Cancel" onClick={() => close()} />}
+-        title={list ? 'Edit List' : 'New List'}
++        title={`${list ? 'Edit' : 'New'} ${virtual ? 'Virtual List' : 'List'}`}
+         right={<GlassButton icon="check" title="Done" prominent disabled={!name.trim() || busy} onClick={save} />}
+       />
+       <div className="sheet-body">
+@@ -58,6 +60,15 @@ function ListEditor({ list, close }) {
+             ))}
+           </div>
+         </Group>
++        <input
++          className="emoji-custom"
++          value=""
++          placeholder="Or type any emoji"
++          onChange={(e) => {
++            const first = [...new Intl.Segmenter().segment(e.target.value)][0]?.segment;
++            if (first) setEmoji(first);
++          }}
++        />
+         <Group>
+           <div className="emoji-grid">
+             {EMOJIS.map((e) => (
+@@ -143,8 +154,9 @@ export const openReorderSheet = () => presentSheet(({ close }) => <ReorderSheet
+ 
+ function ReorderSheet({ close }) {
+   const lists = useStore((s) => s.lists);
++  const list_sort = useStore((s) => s.user.settings.listSort);
+   const dark = useDark();
+-  const [order, setOrder] = useState(lists.map((l) => l.id));
++  const [order, setOrder] = useState(sortLists(lists, list_sort).map((l) => l.id));
+   const move = (i, d) => {
+     const next = [...order];
+     [next[i], next[i + d]] = [next[i + d], next[i]];
+@@ -152,7 +164,9 @@ function ReorderSheet({ close }) {
+   };
+   const save = async () => {
+     close();
+-    await reorderLists(order).catch((err) => toast(err.message, { error: true }));
++    await reorderLists(order)
++      .then(() => updateSettings({ listSort: 'manual' }))
++      .catch((err) => toast(err.message, { error: true }));
+   };
+   return (
+     <>
+diff --git a/web/src/screens/Lists.jsx b/web/src/screens/Lists.jsx
+index 16bf189..87085f3 100644
+--- a/web/src/screens/Lists.jsx
++++ b/web/src/screens/Lists.jsx
+@@ -1,33 +1,39 @@
+ import { useCallback, useMemo } from 'react';
+-import { useStore } from '../store.js';
++import { useStore, updateSettings } from '../store.js';
+ import { colorOf, useDark } from '../theme.js';
+ import { Page, Group, Row, GlassButton, useNav, useLongPress, contextMenu, actionSheet } from '../ui.jsx';
+ import { Icon } from '../icons.jsx';
+-import { money, totals, priceDrop, plural } from '../format.js';
++import { money, totals, priceDrop, plural, LIST_SORTS, sortLists } from '../format.js';
+ import ListDetail from './ListDetail.jsx';
++import { VirtualBadge, confirmDeleteVirtual, openItemPicker } from './VirtualSheets.jsx';
+ import { openListEditor, openShareSheet, confirmDeleteList, openReorderSheet } from './ListSheets.jsx';
+ 
+ export default function ListsScreen() {
+   const lists = useStore((s) => s.lists);
++  const virtual_lists = useStore((s) => s.virtualLists);
+   const items = useStore((s) => s.items);
+   const rates = useStore((s) => s.rates);
+   const currency = useStore((s) => s.user.settings.currency);
++  const list_sort = useStore((s) => s.user.settings.listSort);
+   const nav = useNav();
+   const dark = useDark();
++  const sorted_lists = useMemo(() => sortLists(lists, list_sort), [lists, list_sort]);
+ 
++  const items_by_id = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
+   const byList = useMemo(() => {
+     const m = new Map(lists.map((l) => [l.id, []]));
+     for (const it of items) m.get(it.listId)?.push(it);
+     return m;
+   }, [lists, items]);
+ 
+-  const all = totals(items, currency, rates);
+-  const open = items.filter((i) => !i.purchased);
++  const consumables = useStore((s) => s.user.settings.consumables) || {};
++  const all = totals(items, currency, rates, consumables);
++  const open = items.filter((i) => !i.purchased || consumables[i.id] != null);
+   const smart = [
+     { id: 'all', label: 'All Items', icon: 'bag', color: 'blue', items: open },
+     { id: 'favorites', label: 'Favorites', icon: 'starFill', color: 'orange', items: open.filter((i) => i.favorite) },
+     { id: 'drops', label: 'Price Drops', icon: 'arrowDown', color: 'green', items: open.filter((i) => priceDrop(i) > 0) },
+-    { id: 'purchased', label: 'Purchased', icon: 'check', color: 'graphite', items: items.filter((i) => i.purchased) },
++    { id: 'purchased', label: 'Purchased', icon: 'check', color: 'graphite', items: items.filter((i) => i.purchased || consumables[i.id] != null) },
+   ];
+   const drops = smart[2].items.length;
+ 
+@@ -36,10 +42,30 @@ export default function ListsScreen() {
+     if (list) nav.push(<ListDetail listId={list.id} />);
+   };
+ 
++  const newVirtualList = async () => {
++    const created = await openListEditor(null, { virtual: true });
++    if (created) {
++      nav.push(<ListDetail virtualId={created.id} />);
++      openItemPicker(created.id);
++    }
++  };
++
++  const sortMenu = () =>
++    actionSheet({
++      title: 'Sort By',
++      actions: LIST_SORTS.map((s) => ({
++        label: s.label,
++        checked: s.id === (list_sort || 'manual'),
++        onSelect: () => updateSettings({ listSort: s.id }),
++      })),
++    });
++
+   const menu = () =>
+     actionSheet({
+       actions: [
+         { label: 'New List', onSelect: newList },
++        { label: 'New Virtual List', onSelect: newVirtualList },
++        lists.length > 1 && { label: 'Sort By…', onSelect: sortMenu },
+         lists.length > 1 && { label: 'Reorder Lists', onSelect: openReorderSheet },
+       ],
+     });
+@@ -66,7 +92,7 @@ export default function ListsScreen() {
+ 
+         <div className="smart-grid">
+           {smart.map((s) => {
+-            const t = totals(s.items, currency, rates);
++            const t = totals(s.items, currency, rates, consumables);
+             return (
+               <button key={s.id} className="smart" onClick={() => nav.push(<ListDetail smart={s.id} />)}>
+                 <div className="row-icon" style={{ background: colorOf(s.color, dark) }}>
+@@ -83,11 +109,18 @@ export default function ListsScreen() {
+         </div>
+ 
+         <Group header="My Lists">
+-          {lists.map((l) => (
++          {sorted_lists.map((l) => (
+             <ListRow key={l.id} list={l} items={byList.get(l.id) || []} />
+           ))}
+           {!lists.length && <Row title="No lists yet" subtitle="Create one to start collecting." />}
+         </Group>
++        {virtual_lists.length > 0 && (
++          <Group header="Virtual Lists" footer="Groupings of items that live in their other lists.">
++            {virtual_lists.map((v) => (
++              <VirtualRow key={v.id} virtualList={v} items_by_id={items_by_id} />
++            ))}
++          </Group>
++        )}
+         <button className="add-list-btn" onClick={newList}>
+           <Icon name="plus" size={22} weight={2.6} /> New List
+         </button>
+@@ -101,7 +134,8 @@ function ListRow({ list, items }) {
+   const dark = useDark();
+   const rates = useStore((s) => s.rates);
+   const currency = useStore((s) => s.user.settings.currency);
+-  const t = totals(items, currency, rates);
++  const consumables = useStore((s) => s.user.settings.consumables) || {};
++  const t = totals(items, currency, rates, consumables);
+ 
+   const onLong = useCallback(() => {
+     contextMenu({
+@@ -138,3 +172,48 @@ function ListRow({ list, items }) {
+     />
+   );
+ }
++
++function VirtualRow({ virtualList, items_by_id }) {
++  const nav = useNav();
++  const dark = useDark();
++  const rates = useStore((s) => s.rates);
++  const currency = useStore((s) => s.user.settings.currency);
++  const consumables = useStore((s) => s.user.settings.consumables) || {};
++  const members = virtualList.itemIds.map((id) => items_by_id.get(id)).filter(Boolean);
++  const t = totals(members, currency, rates, consumables);
++
++  const onLong = useCallback(() => {
++    contextMenu({
++      preview: (
++        <>
++          <div className="row-icon round" style={{ background: colorOf(virtualList.color, dark), margin: 0, width: 48, height: 48, fontSize: 24 }}>{virtualList.emoji}</div>
++          <div className="ctx-preview-text">
++            <div>{virtualList.name}</div>
++            <div>{plural(t.count, 'item')} · {money(t.total, currency)}</div>
++          </div>
++        </>
++      ),
++      actions: [
++        { label: 'Add Items…', icon: 'plus', onSelect: () => openItemPicker(virtualList.id) },
++        { label: 'Edit Virtual List', icon: 'pencil', onSelect: () => openListEditor(virtualList, { virtual: true }) },
++        { label: 'Delete Virtual List', icon: 'trash', destructive: true, onSelect: () => confirmDeleteVirtual(virtualList) },
++      ],
++    });
++  }, [virtualList, dark, t.count, t.total, currency]);
++  const press = useLongPress(onLong);
++
++  return (
++    <Row
++      {...press}
++      emoji={virtualList.emoji}
++      round
++      iconBg={colorOf(virtualList.color, dark)}
++      title={<>{virtualList.name}<VirtualBadge /></>}
++      subtitle={`${plural(t.count, 'item')}${t.bought ? ` · ${t.bought} purchased` : ''}`}
++      detail={t.count ? money(t.total, currency) : ''}
++      strong
++      chevron
++      onClick={() => nav.push(<ListDetail virtualId={virtualList.id} />)}
++    />
++  );
++}
+diff --git a/web/src/screens/Tags.jsx b/web/src/screens/Tags.jsx
+index f89f60f..685c17a 100644
+--- a/web/src/screens/Tags.jsx
++++ b/web/src/screens/Tags.jsx
+@@ -1,12 +1,14 @@
+ import { useCallback, useMemo, useState } from 'react';
+-import { useStore, renameTag, deleteTag } from '../store.js';
+-import { Page, Group, Row, SearchField, Empty, useNav, useLongPress, contextMenu, promptAlert, confirmAlert, toast } from '../ui.jsx';
++import { useStore, renameTag, deleteTag, updateSettings, getState } from '../store.js';
++import { COLORS, colorOf, useDark } from '../theme.js';
++import { Page, Group, Row, SearchField, Empty, SheetHeader, GlassButton, presentSheet, useNav, useLongPress, contextMenu, promptAlert, confirmAlert, toast } from '../ui.jsx';
+ import { Icon } from '../icons.jsx';
+ import { tagColor, plural } from '../format.js';
+ import ListDetail from './ListDetail.jsx';
+ 
+ export default function TagsScreen() {
+   const items = useStore((s) => s.items);
++  useStore((s) => s.user?.settings?.tagColors);
+   const [query, setQuery] = useState('');
+ 
+   const tags = useMemo(() => {
+@@ -52,8 +54,42 @@ export default function TagsScreen() {
+   );
+ }
+ 
++const tag_colors_of = () => getState().user?.settings?.tagColors || {};
++
++function setTagColor(name, color) {
++  const next = { ...tag_colors_of() };
++  if (color) next[name.toLowerCase()] = color;
++  else delete next[name.toLowerCase()];
++  return updateSettings({ tagColors: next });
++}
++
++function TagColorSheet({ tag, close }) {
++  const dark = useDark();
++  const current = tag_colors_of()[tag.toLowerCase()];
++  const pick = (color) => {
++    setTagColor(tag, color).catch((err) => toast(err.message, { error: true }));
++    close();
++  };
++  return (
++    <>
++      <SheetHeader left={<GlassButton icon="x" title="Close" onClick={() => close()} />} title={`Color for “${tag}”`} />
++      <div className="sheet-body">
++        <Group footer="Automatic picks a colour from the tag name.">
++          <div className="swatches">
++            {Object.keys(COLORS).map((k) => (
++              <button key={k} className={`swatch ${k === current ? 'on' : ''}`} style={{ '--c': colorOf(k, dark) }} onClick={() => pick(k)} aria-label={k} />
++            ))}
++          </div>
++          <Row title="Automatic" check={!current} onClick={() => pick(null)} />
++        </Group>
++      </div>
++    </>
++  );
++}
++
+ function TagRow({ tag }) {
+   const nav = useNav();
++  useStore((s) => s.user?.settings?.tagColors);
+   const onLong = useCallback(() => {
+     contextMenu({
+       preview: (
+@@ -73,16 +109,24 @@ function TagRow({ tag }) {
+           icon: 'pencil',
+           onSelect: async () => {
+             const to = await promptAlert({ title: 'Rename Tag', value: tag.name, confirm: 'Rename' });
+-            if (to && to !== tag.name) renameTag(tag.name, to).catch((err) => toast(err.message, { error: true }));
++            if (to && to !== tag.name) renameTag(tag.name, to).then(() => {
++              const chosen = tag_colors_of()[tag.name.toLowerCase()];
++              if (chosen) return setTagColor(tag.name, null).then(() => setTagColor(to, chosen));
++            }).catch((err) => toast(err.message, { error: true }));
+           },
+         },
++        {
++          label: 'Color',
++          icon: 'tagFill',
++          onSelect: () => presentSheet(({ close }) => <TagColorSheet tag={tag.name} close={close} />),
++        },
+         {
+           label: 'Delete Tag',
+           icon: 'trash',
+           destructive: true,
+           onSelect: async () => {
+             const ok = await confirmAlert({ title: `Delete “${tag.name}”?`, message: 'The tag is removed from all items. The items stay.', confirm: 'Delete', destructive: true });
+-            if (ok) deleteTag(tag.name).catch((err) => toast(err.message, { error: true }));
++            if (ok) deleteTag(tag.name).then(() => setTagColor(tag.name, null)).catch((err) => toast(err.message, { error: true }));
+           },
+         },
+       ],
+diff --git a/web/src/screens/VirtualSheets.jsx b/web/src/screens/VirtualSheets.jsx
+new file mode 100644
+index 0000000..5b2a912
+--- /dev/null
++++ b/web/src/screens/VirtualSheets.jsx
+@@ -0,0 +1,91 @@
++import { useMemo, useState } from 'react';
++import { useStore, getState, addToVirtualList, removeFromVirtualList, deleteVirtualList } from '../store.js';
++import { colorOf, useDark } from '../theme.js';
++import { Group, Row, SearchField, SheetHeader, GlassButton, presentSheet, actionSheet, confirmAlert, toast } from '../ui.jsx';
++import { plural, NATURAL_SORT } from '../format.js';
++import { openListEditor } from './ListSheets.jsx';
++
++const PICKER_LIMIT = 100;
++const fail = (err) => toast(err.message, { error: true });
++
++export const VirtualBadge = () => <span className="virtual-badge">Virtual</span>;
++
++export function openAddToVirtual(item) {
++  const { virtualLists } = getState();
++  const create = async () => {
++    const created = await openListEditor(null, { virtual: true });
++    if (created) addToVirtualList(created.id, [item.id]).then(() => toast(`Added to ${created.name}`)).catch(fail);
++  };
++  actionSheet({
++    title: 'Add to Virtual List',
++    align: 'left',
++    actions: [
++      ...virtualLists.map((v) => {
++        const member = v.itemIds.includes(item.id);
++        return {
++          label: `${v.emoji || ''} ${v.name}`.trim(),
++          checked: member,
++          onSelect: () => (member ? removeFromVirtualList(v.id, item.id) : addToVirtualList(v.id, [item.id]).then(() => toast(`Added to ${v.name}`))).catch(fail),
++        };
++      }),
++      { label: 'New Virtual List…', gap: virtualLists.length > 0, onSelect: create },
++    ],
++  });
++}
++
++export async function confirmDeleteVirtual(virtualList, onDeleted) {
++  const ok = await confirmAlert({
++    title: `Delete “${virtualList.name}”?`,
++    message: 'Only the grouping is removed. The items stay in their own lists.',
++    confirm: 'Delete',
++    destructive: true,
++  });
++  if (!ok) return;
++  onDeleted?.();
++  deleteVirtualList(virtualList.id).catch(fail);
++}
++
++export const openItemPicker = (virtualId) => presentSheet(({ close }) => <ItemPicker virtualId={virtualId} close={close} />);
++
++function ItemPicker({ virtualId, close }) {
++  const dark = useDark();
++  const virtualList = useStore((s) => s.virtualLists.find((v) => v.id === virtualId));
++  const items = useStore((s) => s.items);
++  const lists = useStore((s) => s.lists);
++  const [query, setQuery] = useState('');
++
++  const members = useMemo(() => new Set(virtualList?.itemIds), [virtualList]);
++  const list_names = useMemo(() => new Map(lists.map((l) => [l.id, l.name])), [lists]);
++  const matches = useMemo(() => {
++    const q = query.trim().toLowerCase();
++    const found = items.filter((i) => !q || [i.title, i.brand, list_names.get(i.listId)].some((v) => v?.toLowerCase().includes(q)));
++    return found.sort((a, b) => (a.title || '').localeCompare(b.title || '', undefined, NATURAL_SORT));
++  }, [items, query, list_names]);
++
++  if (!virtualList) return null;
++  const toggle = (item) => (members.has(item.id) ? removeFromVirtualList(virtualId, item.id) : addToVirtualList(virtualId, [item.id])).catch(fail);
++
++  return (
++    <>
++      <SheetHeader
++        left={<GlassButton icon="check" title="Done" prominent onClick={() => close()} />}
++        title={`Add to ${virtualList.name}`}
++      />
++      <div className="sheet-body">
++        <SearchField value={query} onChange={setQuery} placeholder="Search items" />
++        <Group footer={matches.length > PICKER_LIMIT ? `Showing ${PICKER_LIMIT} of ${plural(matches.length, 'item')}. Search to narrow down.` : undefined}>
++          {matches.slice(0, PICKER_LIMIT).map((i) => (
++            <Row
++              key={i.id}
++              title={i.title}
++              subtitle={list_names.get(i.listId)}
++              check={members.has(i.id)}
++              onClick={() => toggle(i)}
++            />
++          ))}
++          {!matches.length && <Row title="No matching items" />}
++        </Group>
++      </div>
++    </>
++  );
++}
+diff --git a/web/src/store.js b/web/src/store.js
+index b635fe5..a666b6a 100644
+--- a/web/src/store.js
++++ b/web/src/store.js
+@@ -1,11 +1,13 @@
+ import { useSyncExternalStore } from 'react';
+ import { api } from './api.js';
+ import { applyTheme } from './theme.js';
++import { setTagColors } from './format.js';
+ 
+ let state = {
+   phase: 'loading', // loading | auth | ready | error
+   user: null,
+   lists: [],
++  virtualLists: [],
+   items: [],
+   rates: null,
+   server: null,
+@@ -39,11 +41,16 @@ async function toAuth() {
+   setState({ phase: 'auth', user: null, lists: [], items: [], authStatus });
+ }
+ 
++function applySettings(settings) {
++  setTagColors(settings?.tagColors);
++  applyTheme(settings);
++}
++
+ export async function boot() {
+   try {
+     const data = await api('/bootstrap');
+     setState({ phase: 'ready', error: null, ...data });
+-    applyTheme(data.user.settings);
++    applySettings(data.user.settings);
+     connect();
+   } catch (err) {
+     if (err.status === 401) await toAuth();
+@@ -77,7 +84,7 @@ export async function refresh() {
+   try {
+     const data = await api('/bootstrap');
+     setState({ phase: 'ready', ...data });
+-    applyTheme(data.user.settings);
++    applySettings(data.user.settings);
+   } catch (err) {
+     if (err.status === 401) await toAuth();
+   }
+@@ -111,22 +118,68 @@ export async function updateSettings(patch) {
+   const prev = state.user;
+   const settings = { ...prev.settings, ...patch };
+   setState({ user: { ...prev, settings } });
+-  applyTheme(settings);
++  applySettings(settings);
+   try {
+     const { user } = await api('/me', { method: 'PATCH', body: { settings: patch } });
+     setState({ user });
+   } catch (err) {
+     setState({ user: prev });
+-    applyTheme(prev.settings);
++    applySettings(prev.settings);
+     throw err;
+   }
+ }
+ 
++export const isConsumable = (settings, id) => settings?.consumables?.[id] != null;
++
++export function setConsumable(id, on) {
++  const next = { ...(getState().user.settings.consumables || {}) };
++  if (on) next[id] = next[id] ?? 0;
++  else delete next[id];
++  return updateSettings({ consumables: next });
++}
++
++export function buyAgain(id) {
++  const prev = getState().user.settings.consumables || {};
++  return updateSettings({ consumables: { ...prev, [id]: (prev[id] || 0) + 1 } });
++}
++
+ export async function updateProfile(name) {
+   const { user } = await api('/me', { method: 'PATCH', body: { name } });
+   setState({ user });
+ }
+ 
++/* ───────── virtual lists ───────── */
++
++const replaceVirtual = (virtualList) =>
++  setState((s) => ({ virtualLists: [...s.virtualLists.filter((v) => v.id !== virtualList.id), virtualList].sort((a, b) => a.position - b.position) }));
++
++export async function createVirtualList(data) {
++  const { virtualList } = await api('/virtual-lists', { method: 'POST', body: data });
++  replaceVirtual(virtualList);
++  return virtualList;
++}
++
++export async function updateVirtualList(id, data) {
++  const { virtualList } = await api(`/virtual-lists/${id}`, { method: 'PATCH', body: data });
++  replaceVirtual(virtualList);
++  return virtualList;
++}
++
++export async function deleteVirtualList(id) {
++  setState((s) => ({ virtualLists: s.virtualLists.filter((v) => v.id !== id) }));
++  await api(`/virtual-lists/${id}`, { method: 'DELETE' });
++}
++
++export async function addToVirtualList(id, itemIds) {
++  const { virtualList } = await api(`/virtual-lists/${id}/items`, { method: 'POST', body: { itemIds } });
++  replaceVirtual(virtualList);
++}
++
++export async function removeFromVirtualList(id, itemId) {
++  const { virtualList } = await api(`/virtual-lists/${id}/items/${encodeURIComponent(itemId)}`, { method: 'DELETE' });
++  replaceVirtual(virtualList);
++}
++
+ /* ───────── lists ───────── */
+ 
+ const replaceList = (list) => setState((s) => ({ lists: s.lists.map((l) => (l.id === list.id ? list : l)) }));
+diff --git a/web/src/styles.css b/web/src/styles.css
+index dadbaaa..cfcb5ed 100644
+--- a/web/src/styles.css
++++ b/web/src/styles.css
+@@ -139,6 +139,7 @@ svg { flex-shrink: 0; }
+   gap: 8px;
+   pointer-events: none;
+ }
++.navbar { padding-inline: max(12px, calc((100% - var(--content-w, 760px)) / 2 + 16px)); }
+ .navbar::before {
+   content: '';
+   position: absolute;
+@@ -182,6 +183,7 @@ svg { flex-shrink: 0; }
+   gap: 10px;
+   word-break: break-word;
+ }
++.large-title, .page-subtitle { width: 100%; max-width: var(--content-w, 760px); margin-inline: auto; box-sizing: border-box; }
+ .large-title .emoji { font-size: 30px; }
+ .inline-spacer { height: calc(var(--nav-h) + 8px); }
+ .page-subtitle { padding: 0 20px 14px; margin-top: -6px; color: var(--label-2); font-size: 15px; }
+@@ -634,17 +636,22 @@ select.row-input { appearance: none; -webkit-appearance: none; color: var(--labe
+   display: flex;
+   flex-direction: column;
+   gap: 8px;
++  max-height: calc(90dvh - var(--safe-bottom) - 8px);
+   transform: translateY(120%);
+   transition: transform 0.45s var(--ease);
+ }
+ .action-sheet.show { transform: none; }
+-.action-group { border-radius: 26px; overflow: hidden; background: var(--glass-strong); backdrop-filter: blur(40px) saturate(180%); -webkit-backdrop-filter: blur(40px) saturate(180%); box-shadow: inset 0 0 0 0.5px var(--glass-edge); }
+-.action-head { padding: 14px 16px; text-align: center; font-size: 13px; color: var(--label-2); box-shadow: inset 0 -0.5px 0 var(--separator); }
++.action-group { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; border-radius: 26px; background: var(--glass-strong); backdrop-filter: blur(40px) saturate(180%); -webkit-backdrop-filter: blur(40px) saturate(180%); box-shadow: inset 0 0 0 0.5px var(--glass-edge); }
++.action-group:last-child { flex: none; }
++.action-head { position: sticky; top: 0; z-index: 1; background: var(--glass-strong); padding: 14px 16px; text-align: center; font-size: 13px; color: var(--label-2); box-shadow: inset 0 -0.5px 0 var(--separator); }
+ .action-head strong { display: block; font-size: 13px; font-weight: 600; margin-bottom: 2px; }
+ .action-btn { width: 100%; height: 58px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 19px; color: var(--accent); }
+ .action-btn:not(:last-child) { box-shadow: inset 0 -0.5px 0 var(--separator); }
+ .action-btn:active { background: var(--fill-3); }
+ .action-btn.destructive { color: var(--red); }
++.action-group.align-left .action-btn { justify-content: flex-start; padding: 0 20px; text-align: left; }
++.action-group.align-left .action-btn.checked::after { margin-left: auto; flex: none; }
++.action-btn > span.action-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+ .action-btn.cancel { font-weight: 600; }
+ .action-btn.checked::after { content: '✓'; font-size: 17px; margin-left: 4px; }
+ 
+@@ -752,6 +759,8 @@ select.row-input { appearance: none; -webkit-appearance: none; color: var(--labe
+ .emoji-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 4px; padding: 10px 12px; }
+ .emoji-grid button { height: 46px; font-size: 26px; border-radius: 14px; display: grid; place-items: center; transition: background 0.15s; }
+ .emoji-grid button.on { background: var(--fill-2); }
++.emoji-custom { display: block; box-sizing: border-box; width: 100%; height: 48px; margin: 0 0 16px; border-radius: 18px; border: 0; outline: none; background: var(--bg-grouped); text-align: center; font: 500 17px var(--font-display); color: var(--label); }
++.emoji-custom::placeholder { color: var(--label-2); }
+ .list-preview { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 6px 16px 20px; }
+ .list-preview-icon { width: 96px; height: 96px; border-radius: 50%; display: grid; place-items: center; font-size: 48px; background: var(--c); box-shadow: 0 10px 30px color-mix(in srgb, var(--c) 40%, transparent); }
+ .list-preview input { width: 100%; max-width: 420px; height: 56px; border-radius: 18px; border: 0; outline: none; background: var(--bg-grouped); text-align: center; font: 700 22px var(--font-display); color: var(--c); }
+@@ -814,3 +823,11 @@ select.row-input { appearance: none; -webkit-appearance: none; color: var(--labe
+ @media (prefers-reduced-motion: reduce) {
+   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+ }
++
++.card.consumable { border: 2px solid var(--red); }
++.row.consumable { box-shadow: inset 0 0 0 2px var(--red); border-radius: 12px; }
++.buy-again { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 13px; font-weight: 600; color: var(--label-2, inherit); }
++.buy-again-btn { background: var(--red); color: #fff; border-radius: 999px; padding: 5px 12px; font-size: 13px; font-weight: 600; }
++.buy-again-btn:active { transform: scale(0.94); }
++
++.virtual-badge { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: var(--fill-3); color: var(--accent); font-size: 12px; font-weight: 700; letter-spacing: 0.02em; vertical-align: middle; }
+diff --git a/web/src/ui.jsx b/web/src/ui.jsx
+index 827dc10..e273f52 100644
+--- a/web/src/ui.jsx
++++ b/web/src/ui.jsx
+@@ -100,7 +100,8 @@ export function Stack({ root, onReady }) {
+ 
+ /* ═════════════════════════ Page chrome ═════════════════════════ */
+ 
+-export function Page({ title, titleNode, large = true, left, right, children, subtitle, noTabbar, scrollRef }) {
++export function Page({ title, titleNode, large = true, wide = false, left, right, children, subtitle, noTabbar, scrollRef }) {
++  const width_style = { '--content-w': wide ? '1180px' : '760px' };
+   const nav = useNav();
+   const [scrolled, setScrolled] = useState(false);
+   const onScroll = (e) => {
+@@ -110,7 +111,7 @@ export function Page({ title, titleNode, large = true, left, right, children, su
+   };
+   return (
+     <>
+-      <div className={`navbar ${large ? '' : 'inline'} ${scrolled ? 'scrolled' : ''}`}>
++      <div className={`navbar ${large ? '' : 'inline'} ${scrolled ? 'scrolled' : ''}`} style={width_style}>
+         <div className="navbar-side">
+           {nav.depth > 0 && (
+             <button className="glass-btn icon" onClick={nav.pop} aria-label="Back">
+@@ -122,7 +123,7 @@ export function Page({ title, titleNode, large = true, left, right, children, su
+         <div className="navbar-title">{title}</div>
+         <div className="navbar-side right">{right}</div>
+       </div>
+-      <div className={`page-scroll ${noTabbar ? 'no-tabbar' : ''}`} onScroll={onScroll} ref={scrollRef}>
++      <div className={`page-scroll ${noTabbar ? 'no-tabbar' : ''}`} style={width_style} onScroll={onScroll} ref={scrollRef}>
+         {large ? <h1 className="large-title">{titleNode ?? title}</h1> : <div className="inline-spacer" />}
+         {subtitle && <div className="page-subtitle">{subtitle}</div>}
+         {children}
+@@ -489,7 +490,7 @@ function AlertOverlay({ kind, title, message, confirm = 'OK', cancel = 'Cancel',
+   );
+ }
+ 
+-function ActionSheetOverlay({ title, message, actions, onGone, isTop }) {
++function ActionSheetOverlay({ title, message, actions, align, onGone, isTop }) {
+   const [show, close] = useShow(onGone, 420);
+   useEscape(isTop, () => close());
+   const pick = (a) => {
+@@ -500,7 +501,7 @@ function ActionSheetOverlay({ title, message, actions, onGone, isTop }) {
+     <>
+       <div className={`backdrop ${show ? 'show' : ''}`} onClick={() => close()} />
+       <div className={`action-sheet ${show ? 'show' : ''}`} role="menu">
+-        <div className="action-group">
++        <div className={`action-group ${align === 'left' ? 'align-left' : ''}`}>
+           {(title || message) && (
+             <div className="action-head">
+               {title && <strong>{title}</strong>}
+@@ -509,7 +510,7 @@ function ActionSheetOverlay({ title, message, actions, onGone, isTop }) {
+           )}
+           {actions.filter(Boolean).map((a) => (
+             <button key={a.label} className={`action-btn ${a.destructive ? 'destructive' : ''} ${a.checked ? 'checked' : ''}`} onClick={() => pick(a)}>
+-              {a.label}
++              <span className="action-label">{a.label}</span>
+             </button>
+           ))}
+         </div>

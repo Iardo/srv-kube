@@ -1,0 +1,78 @@
+# References
+# --------------------
+# https://github.com/usekaneo/kaneo
+# https://kaneo.app/docs/core/installation
+# https://github.com/usekaneo/kaneo/blob/main/compose.yml
+
+# NOTE:
+# The web image is built on deploy from the official image plus a patched web app,
+# see code/web/dockerfile and code/web/ui.patch.
+
+networks:
+  kaneo:
+    name: kaneo
+
+volumes:
+  kaneo-database:
+    name: kaneo-database
+    driver: local
+
+services:
+  kaneo-web:
+    build:
+      context: ./code/web
+      dockerfile: dockerfile
+    container_name: kaneo-web
+    restart: unless-stopped
+    depends_on:
+      - kaneo-database
+      - kaneo-redis
+    networks:
+      - kaneo
+    ports:
+      - ${KANEO_WEB_HTTP:?}:5173
+    env_file: .env
+    environment:
+      TZ: ${TIMEZONE:-America/New_York}
+      # The browser calls this directly for the API,
+      # so it needs the real domain, not "localhost".
+      # Set KANEO_DOMAIN in this host's ".env".
+      KANEO_CLIENT_URL: 'https://${KANEO_DOMAIN:-localhost:${KANEO_WEB_HTTP:?}}'
+      # Shares live updates across API instances.
+      REDIS_URL: 'redis://kaneo-redis:6379'
+      POSTGRES_HOST: kaneo-database
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${KANEO_POSTGRESQL_NAME:?}
+      POSTGRES_USER: ${KANEO_POSTGRESQL_USER:?}
+      POSTGRES_PASSWORD: ${KANEO_POSTGRESQL_PASS:?}
+      AUTH_SECRET: ${KANEO_AUTH_SECRET:?}
+      # File/image uploads, backed by "serv/silo", see readme.md.
+      S3_ENDPOINT: 'https://${SILO_DOMAIN:?}'
+      S3_BUCKET: ${KANEO_S3_BUCKET:?}
+      S3_ACCESS_KEY_ID: ${KANEO_S3_ACCESS_KEY_ID:?}
+      S3_SECRET_ACCESS_KEY: ${KANEO_S3_SECRET_ACCESS_KEY:?}
+      S3_REGION: us-east-1
+      S3_FORCE_PATH_STYLE: 'true'
+
+  kaneo-database:
+    image: postgres:16-alpine
+    container_name: kaneo-database
+    restart: unless-stopped
+    networks:
+      - kaneo
+    ports:
+      - 127.0.0.1:${KANEO_DATABASE:?}:5432
+    volumes:
+      - kaneo-database:/var/lib/postgresql/data
+    env_file: .env
+    environment:
+      POSTGRES_DB: ${KANEO_POSTGRESQL_NAME:?}
+      POSTGRES_USER: ${KANEO_POSTGRESQL_USER:?}
+      POSTGRES_PASSWORD: ${KANEO_POSTGRESQL_PASS:?}
+
+  kaneo-redis:
+    image: redis@sha256:e7723ff73d963f5cc6d9c4643ea3d989527a402a319239054e9472a7fb9219a2 # 7.4.10-alpine
+    container_name: kaneo-redis
+    restart: unless-stopped
+    networks:
+      - kaneo

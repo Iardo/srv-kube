@@ -1,0 +1,37 @@
+# References
+# --------------------
+# https://github.com/AmintaCCCP/GithubStarsManager
+# https://github.com/AmintaCCCP/GithubStarsManager/blob/main/DOCKER.md
+
+networks:
+  github-stars-manager:
+    name: github-stars-manager
+
+volumes:
+  github-stars-manager-data:
+    name: github-stars-manager-data
+
+services:
+  github-stars-manager-web:
+    # The "sha-5beb01d" this used to be pinned to predates the backend's
+    # Bearer-auth enforcement having any matching frontend login screen for
+    # it, so every "/api/*" call 401'd with no way to enter the secret in
+    # the UI. Fixed in a later commit, now shipped as a real release.
+    image: ghcr.io/amintacccp/github-stars-manager-fullstack@sha256:34a0fc46ce7aee77101ee7cfa0a9acf7d44c7a6c2b5c32697b4fb81cf7ed9a03 # 0.8.4
+    container_name: github-stars-manager-web
+    restart: unless-stopped
+    networks:
+      - github-stars-manager
+    ports:
+      - ${GITHUB_STARS_MANAGER_WEB_HTTP:-3000}:3000
+    volumes:
+      - github-stars-manager-data:/app/data
+    environment:
+      TZ: ${TIMEZONE:-America/New_York}
+      API_SECRET: ${GITHUB_STARS_MANAGER_API_SECRET:?}
+      ENCRYPTION_KEY: ${GITHUB_STARS_MANAGER_ENCRYPTION_KEY:?}
+      # Sits behind Caddy here, needed for rate limiting to see real client IPs.
+      TRUST_PROXY: 'true'
+      # Belt and suspenders: the app's CSP is meant to allow "api.github.com"
+      # by default already, this makes sure regardless of version.
+      CSP_CONNECT_SRC: https://api.github.com

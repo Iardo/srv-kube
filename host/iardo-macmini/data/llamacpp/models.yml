@@ -1,0 +1,21 @@
+# Models - Host Selected
+
+models:
+  - name: bge-m3-Q8_0.gguf
+    url: https://huggingface.co/ggml-org/bge-m3-Q8_0-GGUF/resolve/main/bge-m3-q8_0.gguf
+  - name: gemma-3-12b-it-heretic-IQ4_NL.gguf
+    url: https://huggingface.co/mradermacher/gemma-3-12b-it-heretic-i1-GGUF/resolve/main/gemma-3-12b-it-heretic.i1-IQ4_NL.gguf
+  - name: gemma-3-12b-it-heretic-mmproj-f16.gguf
+    url: https://huggingface.co/mradermacher/gemma-3-12b-it-heretic-GGUF/resolve/main/gemma-3-12b-it-heretic.mmproj-f16.gguf
+  - name: qwen3.5-4B-mmproj-f16.gguf
+    url: https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/main/mmproj-F16.gguf
+  - name: qwen3.5-4B-Q4_K_S.gguf
+    url: https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/main/Qwen3.5-4B-Q4_K_S.gguf
+  - name: qwen3.5-9B-heretic-mmproj-f16.gguf
+    url: https://huggingface.co/mradermacher/Qwen3.5-9B-Heretic-ARA-v2-GGUF/resolve/main/Qwen3.5-9B-Heretic-ARA-v2.mmproj-f16.gguf
+  - name: qwen3.5-9B-heretic-Q4_K_S.gguf
+    url: https://huggingface.co/mradermacher/Qwen3.5-9B-Heretic-ARA-v2-i1-GGUF/resolve/main/Qwen3.5-9B-Heretic-ARA-v2.i1-Q4_K_S.gguf
+  - name: qwen3.5-9B-mmproj-f16.gguf
+    url: https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/main/mmproj-F16.gguf
+  - name: qwen3.5-9B-Q4_K_S.gguf
+    url: https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/main/Qwen3.5-9B-Q4_K_S.gguf

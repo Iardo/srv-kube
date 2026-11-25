@@ -1,0 +1,31 @@
+# References
+# --------------------
+# https://github.com/mumble-voip/mumble-docker
+# https://wiki.mumble.info/wiki/Murmur.ini
+
+networks:
+  mumble:
+    name: mumble
+
+volumes:
+  mumble-data:
+    name: mumble-data
+
+services:
+  mumble-server:
+    image: mumblevoip/mumble-server@sha256:5955fdc77ef9f34d078a21f4d109be36da2e52a986da750c731b86b724c76c32 # v1.6.1001
+    container_name: mumble-server
+    restart: unless-stopped
+    networks:
+      - mumble
+    # Voice runs over UDP, the TCP side carries control messages and
+    # is also the fallback when UDP is blocked, both need the same number.
+    ports:
+      - ${MUMBLE_VOICE:?}:64738
+      - ${MUMBLE_VOICE:?}:64738/udp
+    volumes:
+      - mumble-data:/data
+    environment:
+      MUMBLE_SUPERUSER_PASSWORD: ${MUMBLE_SUPERUSER_PASSWORD:?}
+      MUMBLE_CONFIG_SERVERPASSWORD: ${MUMBLE_SERVER_PASSWORD:?}
+      MUMBLE_CONFIG_WELCOMETEXT: Welcome

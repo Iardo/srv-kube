@@ -1,0 +1,7 @@
+[[server]]
+name = "iardo-desktop-game-win"
+
+[server.config]
+enabled = true
+address = "https://desktop-game.iardo.home:9120"
+send_unreachable_alerts = false
