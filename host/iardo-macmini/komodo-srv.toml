@@ -1,0 +1,6 @@
+[[server]]
+name = "iardo-macmini"
+
+[server.config]
+enabled = true
+address = "https://macmini.iardo.home:9120"

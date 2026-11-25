@@ -1,0 +1,13 @@
+# NOTE:
+# Used only by Komodo's own stack deploy (see komodo-stk.toml).
+include: [
+  '${SERV:?}/beszel/${FILE:?}',
+  '${SERV:?}/caddy/${FILE:?}',
+  '${SERV:?}/calagopus/${FILE:?}',
+  '${SERV:?}/calagopus-wings/${FILE:?}',
+  '${SERV:?}/dnsmasq/${FILE:?}',
+  '${SERV:?}/dozzle/${FILE:?}',
+  '${SERV:?}/hoard/${FILE:?}',
+  '${SERV:?}/mumble/${FILE:?}',
+  '${SERV:?}/restic/${FILE:?}',
+]

@@ -1,0 +1,72 @@
+# References
+# --------------------
+# https://github.com/jez500/pricebuddy
+# https://github.com/jez500/pricebuddy/blob/main/docker-compose.yml
+
+networks:
+  pricebuddy:
+    name: pricebuddy
+
+volumes:
+  pricebuddy-database:
+    name: pricebuddy-database
+  pricebuddy-storage:
+    name: pricebuddy-storage
+
+services:
+  pricebuddy-web:
+    image: jez500/pricebuddy@sha256:3201c26b45a52e09d9885e88ffa9184c460320082e35ff9d550323f63cf45132 # v1.1.2
+    container_name: pricebuddy-web
+    restart: unless-stopped
+    depends_on:
+      pricebuddy-database:
+        condition: service_healthy
+      pricebuddy-scraper:
+        condition: service_started
+    networks:
+      - pricebuddy
+    ports:
+      - ${PRICEBUDDY_WEB_HTTP:?}:80
+    volumes:
+      - pricebuddy-storage:/app/storage
+    environment:
+      APP_KEY: ${PRICEBUDDY_APP_KEY:?}
+      # Set PRICEBUDDY_DOMAIN in this host's ".env".
+      APP_URL: 'https://${PRICEBUDDY_DOMAIN:-localhost:${PRICEBUDDY_WEB_HTTP:?}}'
+      DB_HOST: pricebuddy-database
+      DB_DATABASE: pricebuddy
+      DB_USERNAME: ${PRICEBUDDY_MYSQL_USER:?}
+      DB_PASSWORD: ${PRICEBUDDY_MYSQL_PASS:?}
+      # Only used to seed the first admin, on an empty database.
+      APP_USER_EMAIL: ${PRICEBUDDY_ADMIN_EMAIL:?}
+      APP_USER_PASSWORD: ${PRICEBUDDY_ADMIN_PASSWORD:?}
+      SCRAPER_BASE_URL: http://pricebuddy-scraper:3000
+      AFFILIATE_ENABLED: 'false'
+
+  pricebuddy-database:
+    image: mysql@sha256:212fe73edca5df6ff14826d5eb975c914bfb91f82a2e923f9050568f99525da1 # 8.2
+    container_name: pricebuddy-database
+    restart: unless-stopped
+    command: --skip-log-bin
+    networks:
+      - pricebuddy
+    volumes:
+      - pricebuddy-database:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 1m
+    environment:
+      MYSQL_DATABASE: pricebuddy
+      MYSQL_USER: ${PRICEBUDDY_MYSQL_USER:?}
+      MYSQL_PASSWORD: ${PRICEBUDDY_MYSQL_PASS:?}
+      MYSQL_ROOT_PASSWORD: ${PRICEBUDDY_MYSQL_ROOT_PASS:?}
+
+  pricebuddy-scraper:
+    image: jez500/seleniumbase-scrapper@sha256:e3030d4545a66b40ad0e77b046a2e794efdc6c5274bbb5c80e35a61841fb8bbc # v1.0.1
+    container_name: pricebuddy-scraper
+    restart: unless-stopped
+    networks:
+      - pricebuddy

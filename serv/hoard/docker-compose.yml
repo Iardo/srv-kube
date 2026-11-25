@@ -1,0 +1,43 @@
+# References
+# --------------------
+# https://github.com/rleeon/hoard
+# https://github.com/rleeon/hoard/blob/main/SELF-HOST_GUIDE.md
+# https://github.com/rleeon/hoard/blob/main/deploy/docker/docker-compose.yml
+
+networks:
+  hoard:
+    name: hoard
+
+volumes:
+  hoard-config:
+    name: hoard-config
+  hoard-data:
+    name: hoard-data
+
+services:
+  hoard-server:
+    image: ghcr.io/rleeon/hoard@sha256:ec83a03ffb39a249c707b7b1606bebcc49bd0b1186df89c486374e363f4b885d # v2.0.0
+    container_name: hoard-server
+    restart: unless-stopped
+    networks:
+      - hoard
+    ports:
+      - ${HOARD_WEB_HTTP:?}:12421
+    volumes:
+      # Left empty, the container writes a working "config.toml" here on first start.
+      - hoard-config:/etc/hoard
+      - hoard-data:/var/lib/hoard
+    environment:
+      # The proxy reaches the container from the Docker network gateway, not from loopback.
+      # Left out, every client behind it shares one rate limit and login counter.
+      HOARD__SERVER__TRUSTED_PROXIES: '["loopback", "172.16.0.0/12"]'
+      # Only read while the database has no users, they create that admin
+      # on the first start and print a device token in the log, once.
+      HOARD_ADMIN_USERNAME: ${HOARD_ADMIN_USER:?}
+      HOARD_ADMIN_PASSWORD: ${HOARD_ADMIN_PASS:?}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:12421/v1/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

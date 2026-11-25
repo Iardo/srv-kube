@@ -1,0 +1,40 @@
+# References
+# --------------------
+# https://forgejo.org/
+# https://codeberg.org/forgejo/forgejo
+# https://forgejo.org/docs/latest/admin/config-cheat-sheet/
+
+networks:
+  forgejo:
+    name: forgejo
+
+volumes:
+  forgejo-data:
+    name: forgejo-data
+
+services:
+  forgejo-web:
+    image: codeberg.org/forgejo/forgejo@sha256:879f4f10a98e3e167b32cde5f7ae3af0163d50bfacf567559a27a0e95a95670c # 17.0.2
+    container_name: forgejo-web
+    restart: unless-stopped
+    networks:
+      - forgejo
+    ports:
+      - ${FORGEJO_WEB_HTTP:?}:3000
+      - ${FORGEJO_SSH:?}:2222
+    volumes:
+      - forgejo-data:/data
+    env_file: .env
+    environment:
+      # DB_TYPE defaults to sqlite3 already, no separate database container.
+      USER_UID: 1000
+      USER_GID: 1000
+      SECRET_KEY: ${FORGEJO_SECRET_KEY:?}
+      ROOT_URL: 'https://${FORGEJO_DOMAIN:?}'
+      # 22 is privileged, Forgejo refuses to bind it as root. Listen on
+      # 2222 instead, Docker's own port mapping exposes it as
+      # FORGEJO_SSH. SSH_PORT is just the port shown in clone URLs.
+      SSH_LISTEN_PORT: 2222
+      SSH_PORT: ${FORGEJO_SSH:?}
+      # Closed registration, only an admin-created account can sign in.
+      GITEA__service__DISABLE_REGISTRATION: 'true'

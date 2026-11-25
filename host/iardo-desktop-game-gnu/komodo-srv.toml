@@ -1,0 +1,9 @@
+[[server]]
+name = "iardo-desktop-game-gnu"
+
+[server.config]
+enabled = true
+address = "https://desktop-game.iardo.home:9121"
+send_unreachable_alerts = false
+mem_warning = 90
+mem_critical = 97

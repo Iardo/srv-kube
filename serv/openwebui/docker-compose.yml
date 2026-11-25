@@ -1,0 +1,45 @@
+# References
+# --------------------
+# https://github.com/open-webui/open-webui
+# https://docs.openwebui.com/getting-started/quick-start/
+
+networks:
+  openwebui:
+    name: openwebui
+
+volumes:
+  openwebui-data:
+    name: openwebui-data
+
+services:
+  openwebui-web:
+    image: ghcr.io/open-webui/open-webui@sha256:e0dc5a8bf5c71cadf339d1e7b9408b357da75fb2854f82cad57a1609fadf2a22 # v0.13.5
+    container_name: openwebui-web
+    restart: unless-stopped
+    networks:
+      - openwebui
+    ports:
+      - ${OPENWEBUI_WEB_HTTP:-8080}:8080
+    # llama.cpp (see serv/llamacpp) runs at machine level on this host,
+    # not as a docker service, hence reaching it through host.docker.internal.
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    volumes:
+      - openwebui-data:/app/backend/data
+    env_file: .env
+    environment:
+      WEBUI_SECRET_KEY: ${OPENWEBUI_SECRET_KEY:?}
+      TZ: ${TIMEZONE:-America/Panama}
+      DEFAULT_MODELS: ${OPENWEBUI_DEFAULT_MODELS:-}
+      # Empty keeps the built-in embedding model, see the readme to use a server one.
+      RAG_EMBEDDING_ENGINE: ${OPENWEBUI_EMBEDDING_ENGINE:-}
+      RAG_EMBEDDING_MODEL: ${OPENWEBUI_EMBEDDING_MODEL:-}
+      # A server may refuse many requests at once, with 0 a web page sends one per fragment together.
+      RAG_EMBEDDING_CONCURRENT_REQUESTS: ${OPENWEBUI_EMBEDDING_CONCURRENT_REQUESTS:-4}
+      # An engine name (e.g. searxng) turns web search on, empty keeps it off.
+      ENABLE_WEB_SEARCH: ${OPENWEBUI_WEB_SEARCH_ENGINE:+true}
+      WEB_SEARCH_ENGINE: ${OPENWEBUI_WEB_SEARCH_ENGINE:-}
+      SEARXNG_QUERY_URL: ${OPENWEBUI_SEARXNG_QUERY_URL:-}
+      # Admins cannot read the chats of other users, or export them, from the web page.
+      ENABLE_ADMIN_CHAT_ACCESS: "false"
+      ENABLE_ADMIN_EXPORT: "false"

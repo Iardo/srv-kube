@@ -1,0 +1,6 @@
+[[server]]
+name = "host-test"
+
+[server.config]
+enabled = false
+# address = "http://host-test:9120"

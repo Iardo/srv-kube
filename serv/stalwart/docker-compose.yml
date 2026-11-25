@@ -1,0 +1,48 @@
+# References
+# --------------------
+# https://stalw.art/
+# https://github.com/stalwartlabs/stalwart
+# https://stalw.art/docs/install/platform/docker
+
+networks:
+  stalwart:
+    name: stalwart
+
+volumes:
+  stalwart-etc:
+    name: stalwart-etc
+  stalwart-data:
+    name: stalwart-data
+
+services:
+  stalwart:
+    image: docker.io/stalwartlabs/stalwart@sha256:73444fbe4c57f17dd63eb0b602c3377d46089fc6887730e8eede34d7108d3191 # v1.2.3
+    container_name: stalwart
+    restart: unless-stopped
+    init: true
+    networks:
+      - stalwart
+    ports:
+      # Outbound-only setup, same posture as serv/maddy.
+      # No port 25 (inbound SMTP),
+      # only implicit-TLS Submission for other services here to relay mail out.
+      - ${STALWART_SMTP_SUBMISSION:?}:465
+      # Web admin UI + JMAP.
+      # Stalwart manages its own TLS and won't sign in over plain HTTP,
+      # kept off port 443 since Caddy already owns that, see readme.md.
+      - ${STALWART_WEB_HTTPS:?}:443
+      # Plain-HTTP admin API, unauthenticated by design upstream in bootstrap/recovery mode.
+      # Bound to loopback on purpose,
+      # reach it through an SSH tunnel if you ever need it, see readme.md.
+      - 127.0.0.1:${STALWART_PANEL:?}:8080
+    volumes:
+      # config.json ("serv/stalwart/task/task-bootstrap.sh" writes it on first deploy,
+      # see readme.md) and TLS/DKIM state.
+      - stalwart-etc:/etc/stalwart
+      # Mail data (accounts, queues, stores).
+      - stalwart-data:/var/lib/stalwart
+    environment:
+      # Pins the bootstrap admin to a known,
+      # generated password instead of the random one Stalwart otherwise prints once to stdout.
+      # Accepted in every mode, not just recovery mode, see readme.md.
+      STALWART_RECOVERY_ADMIN: admin:${STALWART_RECOVERY_ADMIN_PASSWORD:?}

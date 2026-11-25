@@ -1,0 +1,5 @@
+steps:
+  - name: bare
+    command: echo "bare=$(echo ${DAGU_NTFY_TOKEN} | cut -c1-6)"
+  - name: namespaced
+    command: echo "namespaced=$(echo ${env.DAGU_NTFY_TOKEN} | cut -c1-6)"

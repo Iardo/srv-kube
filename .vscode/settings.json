@@ -1,0 +1,4 @@
+{
+  "cmake.sourceDirectory": "${workspaceFolder}/serv/llamacpp/code",
+  "python.terminal.useEnvFile": true
+}

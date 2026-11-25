@@ -1,0 +1,13 @@
+# NOTE:
+# Merged over komodo-dpl.yml by Komodo's stack deploy (see komodo-stk.toml).
+# The caddy-ui images pinned in "serv/caddy" are amd64 only before 3.11, this host is arm64.
+# Docker runs inside a Linux VM here, so the host disk device of "serv/beszel" does not exist in it.
+services:
+  caddy-ui-backend:
+    image: zackwag/caddy-ui-backend@sha256:db1db89a4f02f2abd37dc9c6f49f514cc467ef0dd277efe33539ac94a0689a33 # 3.12.2
+
+  caddy-ui-frontend:
+    image: zackwag/caddy-ui-frontend@sha256:b8795befcbfcd4aea160b99edb4ea24765c3bada8d5a9485e30dda01c7e5d420 # 3.12.2
+
+  beszel-agent:
+    devices: !reset []

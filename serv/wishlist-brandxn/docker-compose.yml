@@ -1,0 +1,25 @@
+# References
+# --------------------
+# https://github.com/brandxn-dp/wishlist
+
+# NOTE:
+# Builds locally from the upstream source pinned to one commit,
+# with a small patch on top (see code/web/dockerfile and code/web/ui.patch).
+
+volumes:
+  wishlist-brandxn-data:
+    name: wishlist-brandxn-data
+
+services:
+  wishlist-brandxn-web:
+    container_name: wishlist-brandxn-web
+    build:
+      context: ./code/web
+      dockerfile: dockerfile
+      args:
+        LOCALE: ${WISHLIST_BRANDXN_WEB_LOCALE:-}
+    restart: unless-stopped
+    ports:
+      - ${WISHLIST_BRANDXN_WEB_HTTP:?}:8080
+    volumes:
+      - wishlist-brandxn-data:/data

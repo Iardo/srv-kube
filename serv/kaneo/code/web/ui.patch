@@ -1,0 +1,71 @@
+diff --git a/apps/web/src/hooks/queries/workspace/sort-workspaces.test.ts b/apps/web/src/hooks/queries/workspace/sort-workspaces.test.ts
+new file mode 100644
+index 000000000..d2bdfabe7
+--- /dev/null
++++ b/apps/web/src/hooks/queries/workspace/sort-workspaces.test.ts
+@@ -0,0 +1,24 @@
++import { describe, expect, it } from "vite-plus/test";
++import { sortWorkspaces } from "./sort-workspaces";
++
++describe("sortWorkspaces", () => {
++  it("orders by name ignoring case", () => {
++    const sorted = sortWorkspaces([
++      { id: "1", name: "tasks" },
++      { id: "2", name: "Alpha" },
++      { id: "3", name: "beta" },
++    ]);
++
++    expect(sorted.map((w) => w.name)).toEqual(["Alpha", "beta", "tasks"]);
++  });
++
++  it("breaks ties by id and does not mutate the input", () => {
++    const input = [
++      { id: "b", name: "Same" },
++      { id: "a", name: "same" },
++    ];
++
++    expect(sortWorkspaces(input).map((w) => w.id)).toEqual(["a", "b"]);
++    expect(input.map((w) => w.id)).toEqual(["b", "a"]);
++  });
++});
+diff --git a/apps/web/src/hooks/queries/workspace/sort-workspaces.ts b/apps/web/src/hooks/queries/workspace/sort-workspaces.ts
+new file mode 100644
+index 000000000..bd7481288
+--- /dev/null
++++ b/apps/web/src/hooks/queries/workspace/sort-workspaces.ts
+@@ -0,0 +1,9 @@
++export function sortWorkspaces<T extends { id: string; name: string }>(
++  workspaces: readonly T[],
++): T[] {
++  return [...workspaces].sort(
++    (a, b) =>
++      a.name.localeCompare(b.name, undefined, { sensitivity: "base" }) ||
++      a.id.localeCompare(b.id),
++  );
++}
+diff --git a/apps/web/src/hooks/queries/workspace/use-get-workspaces.ts b/apps/web/src/hooks/queries/workspace/use-get-workspaces.ts
+index eb11cf414..1169d1a4e 100644
+--- a/apps/web/src/hooks/queries/workspace/use-get-workspaces.ts
++++ b/apps/web/src/hooks/queries/workspace/use-get-workspaces.ts
+@@ -1,4 +1,6 @@
++import { useMemo } from "react";
+ import { authClient } from "@/lib/auth-client";
++import { sortWorkspaces } from "./sort-workspaces";
+ 
+ function useGetWorkspaces() {
+   const {
+@@ -7,8 +9,13 @@ function useGetWorkspaces() {
+     isPending,
+   } = authClient.useListOrganizations();
+ 
++  const data = useMemo(
++    () => (organizations ? sortWorkspaces(organizations) : organizations),
++    [organizations],
++  );
++
+   return {
+-    data: organizations,
++    data,
+     error,
+     isLoading: isPending,
+     isError: !!error,

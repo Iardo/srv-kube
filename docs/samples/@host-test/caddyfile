@@ -1,0 +1,35 @@
+# Reverse Proxy
+# --------------------
+# https://caddyserver.com/docs/caddyfile
+
+# Not published to the host,
+# only reachable by other containers on the "caddy" network (e.g. caddy-ui-backend).
+{
+    admin 0.0.0.0:2019
+    log {
+        output file /var/log/caddy/access.log
+    }
+}
+
+# Services
+# --------------------
+http://actual.host-test:7000 {
+    reverse_proxy host.docker.internal:5000
+}
+
+http://github-stars-manager.host-test:7000 {
+    reverse_proxy host.docker.internal:11000
+}
+
+http://linkace.host-test:7000 {
+    reverse_proxy host.docker.internal:16000
+}
+
+http://ntfy.host-test:7000 {
+    reverse_proxy host.docker.internal:18000
+}
+
+http://silverbullet.host-test:7000 {
+    reverse_proxy host.docker.internal:23000
+}
+

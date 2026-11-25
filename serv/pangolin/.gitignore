@@ -1,0 +1,12 @@
+# folders included:
+!conf/*
+!conf/traefik/*
+
+# folders ignored:
+
+# --------------------
+# files included:
+# files ignored:
+conf/config.yml
+conf/traefik/dynamic_config.yml
+conf/traefik/traefik_config.yml

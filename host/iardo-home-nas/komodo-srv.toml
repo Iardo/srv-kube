@@ -1,0 +1,6 @@
+[[server]]
+name = "iardo-home-nas"
+
+[server.config]
+enabled = false
+address = "https://iardo-nas:9120"

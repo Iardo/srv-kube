@@ -1,0 +1,78 @@
+# llama-swap: one OpenAI-compatible endpoint on :8080 that starts the model
+# a request asks for and stops the previous one, so only one model is in memory.
+# Open WebUI, ZeroClaw and OpenHands use it through host.docker.internal:8080.
+# The "id" is what clients send as the model name.
+
+logToStdout: both
+healthCheckTimeout: 180
+
+macros:
+  server: >
+    /Users/iardo/llms/llama.cpp/llama-server
+    --host 127.0.0.1 --port ${PORT}
+    --n-gpu-layers 999 --flash-attn on --jinja --parallel 1
+
+models:
+  qwen3.5-9b:
+    name: Qwen 3.5 9B
+    ttl: 1800
+    cmd: >
+      ${server}
+      --model /Users/iardo/llms/models/llamacpp/qwen3.5-9B-Q4_K_S.gguf
+      --mmproj /Users/iardo/llms/models/llamacpp/qwen3.5-9B-mmproj-f16.gguf
+      --ctx-size 32768
+
+  qwen3.5-9b-fast:
+    name: Qwen 3.5 9B no thinking
+    ttl: 1800
+    cmd: >
+      ${server}
+      --model /Users/iardo/llms/models/llamacpp/qwen3.5-9B-Q4_K_S.gguf
+      --mmproj /Users/iardo/llms/models/llamacpp/qwen3.5-9B-mmproj-f16.gguf
+      --ctx-size 65536
+      --chat-template-kwargs '{"enable_thinking":false}'
+
+  qwen3.5-9b-heretic:
+    name: Qwen 3.5 9B heretic
+    ttl: 1800
+    cmd: >
+      ${server}
+      --model /Users/iardo/llms/models/llamacpp/qwen3.5-9B-heretic-Q4_K_S.gguf
+      --mmproj /Users/iardo/llms/models/llamacpp/qwen3.5-9B-heretic-mmproj-f16.gguf
+      --ctx-size 32768
+
+  gemma-3-12b:
+    name: Gemma 3 12B heretic
+    ttl: 1800
+    cmd: >
+      ${server}
+      --model /Users/iardo/llms/models/llamacpp/gemma-3-12b-it-heretic-IQ4_NL.gguf
+      --mmproj /Users/iardo/llms/models/llamacpp/gemma-3-12b-it-heretic-mmproj-f16.gguf
+      --ctx-size 16384
+
+  qwen3.5-4b:
+    name: Qwen 3.5 4B
+    ttl: 1800
+    cmd: >
+      ${server}
+      --model /Users/iardo/llms/models/llamacpp/qwen3.5-4B-Q4_K_S.gguf
+      --mmproj /Users/iardo/llms/models/llamacpp/qwen3.5-4B-mmproj-f16.gguf
+      --ctx-size 32768
+      --chat-template-kwargs '{"enable_thinking":false}'
+
+  bge-m3:
+    name: BGE-M3 embeddings
+    cmd: >
+      ${server}
+      --model /Users/iardo/llms/models/llamacpp/bge-m3-Q8_0.gguf
+      --embeddings --ctx-size 8192 --batch-size 8192 --ubatch-size 8192
+
+# Embeddings are small and used while chatting, they stay loaded next to the
+# chat model instead of swapping it out on every request.
+groups:
+  embeddings:
+    swap: false
+    exclusive: false
+    persistent: true
+    members:
+      - bge-m3

@@ -1,0 +1,76 @@
+# References
+# --------------------
+# https://github.com/calagopus/panel
+# https://calagopus.com/docs
+
+# Only the Panel (the web UI), the game servers run on a node with Calagopus Wings.
+
+networks:
+  calagopus:
+    name: calagopus
+
+volumes:
+  calagopus-data:
+    name: calagopus-data
+  calagopus-database:
+    name: calagopus-database
+  calagopus-logs:
+    name: calagopus-logs
+
+services:
+  calagopus-panel:
+    image: calagopus/panel@sha256:b3ac101f6595296a2087bef3fab331a92bbe4534b14bbdb8077ffb81854301f1 # 1.2.11
+    container_name: calagopus-panel
+    restart: unless-stopped
+    depends_on:
+      calagopus-database:
+        condition: service_healthy
+      calagopus-cache:
+        condition: service_started
+    networks:
+      - calagopus
+    ports:
+      - ${CALAGOPUS_WEB_HTTP:?}:8000
+    volumes:
+      - calagopus-data:/var/lib/calagopus
+      - calagopus-logs:/var/log/calagopus
+    environment:
+      TZ: ${TIMEZONE:-America/New_York}
+      PORT: 8000
+      APP_DEBUG: 'false'
+      APP_LOG_DIRECTORY: /var/log/calagopus
+      APP_PRIMARY: 'true'
+      # Lets the Panel proxy user requests to the nodes, only worth it with few nodes.
+      APP_ENABLE_WINGS_PROXY: 'true'
+      # Changing it later makes the stored secrets unreadable.
+      APP_ENCRYPTION_KEY: ${CALAGOPUS_APP_ENCRYPTION_KEY:?}
+      DATABASE_MIGRATE: 'true'
+      DATABASE_URL: postgresql://${CALAGOPUS_POSTGRES_USER:?}:${CALAGOPUS_POSTGRES_PASS:?}@calagopus-database/panel
+      REDIS_URL: redis://calagopus-cache
+
+  calagopus-database:
+    image: calagopus/pgautoupgrade@sha256:9bfbe98176ba2f332cc62c3be75d8d3a74be059143c13cd768b83cf099cbff47 # 19-alpine
+    container_name: calagopus-database
+    restart: unless-stopped
+    networks:
+      - calagopus
+    volumes:
+      - calagopus-database:/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    environment:
+      TZ: ${TIMEZONE:-America/New_York}
+      POSTGRES_DB: panel
+      POSTGRES_USER: ${CALAGOPUS_POSTGRES_USER:?}
+      POSTGRES_PASSWORD: ${CALAGOPUS_POSTGRES_PASS:?}
+      PGDATA: /data
+
+  calagopus-cache:
+    image: redis@sha256:e7723ff73d963f5cc6d9c4643ea3d989527a402a319239054e9472a7fb9219a2 # 7.4.10-alpine
+    container_name: calagopus-cache
+    restart: unless-stopped
+    networks:
+      - calagopus

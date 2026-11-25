@@ -1,0 +1,42 @@
+# NOTE:
+# Same build as the upstream Dockerfile, with the source pinned to one commit
+# and "ui.patch" applied on top.
+# To update, change COMMIT and check the patch still applies.
+
+# ---- fetch the pinned source and patch it ----
+FROM alpine:3.22 AS source
+RUN apk add --no-cache git
+ARG COMMIT=043db70ef8ed138ed586cfccfef8dba181bff2af
+RUN git clone https://github.com/brandxn-dp/wishlist.git /app \
+    && git -C /app checkout $COMMIT
+COPY ui.patch /tmp/ui.patch
+RUN git -C /app apply /tmp/ui.patch
+
+# ---- build the web app ----
+FROM --platform=$BUILDPLATFORM node:22-alpine AS build
+WORKDIR /app
+COPY --from=source /app/package*.json ./
+RUN npm ci
+COPY --from=source /app .
+ARG LOCALE
+ENV VITE_LOCALE=$LOCALE
+RUN npm run build
+
+# ---- runtime: Node + Chromium in one image ----
+FROM node:22-alpine
+RUN apk add --no-cache chromium nss freetype harfbuzz ttf-freefont tini
+ENV NODE_ENV=production \
+    PORT=8080 \
+    DATA_DIR=/data \
+    CHROMIUM_PATH=/usr/bin/chromium
+WORKDIR /app
+COPY --from=source /app/package*.json ./
+RUN npm ci --omit=dev && npm cache clean --force
+COPY --from=source /app/server ./server
+COPY --from=build /app/dist ./dist
+VOLUME /data
+EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \
+  CMD wget -qO- http://127.0.0.1:8080/api/health || exit 1
+ENTRYPOINT ["/sbin/tini", "--"]
+CMD ["node", "--disable-warning=ExperimentalWarning", "server/index.js"]
