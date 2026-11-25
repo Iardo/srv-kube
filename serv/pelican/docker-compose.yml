@@ -1,0 +1,44 @@
+# References
+# --------------------
+# https://github.com/pelican-dev/panel
+# https://pelican.dev/docs/panel/getting-started
+
+# Only the Panel (the web UI), the game servers run on a node with the Pelican Wings.
+# Uses the image's own SQLite database, it lives in "pelican-data" with the rest of its state.
+
+networks:
+  pelican:
+    name: pelican
+
+volumes:
+  pelican-data:
+    name: pelican-data
+  pelican-logs:
+    name: pelican-logs
+  pelican-plugins:
+    name: pelican-plugins
+
+services:
+  pelican-panel:
+    image: ghcr.io/pelican-dev/panel:v1.0.0
+    container_name: pelican-panel
+    restart: unless-stopped
+    networks:
+      - pelican
+    ports:
+      - ${PELICAN_WEB_HTTP:?}:80
+    volumes:
+      - pelican-data:/pelican-data
+      - pelican-logs:/var/www/html/storage/logs
+      - pelican-plugins:/var/www/html/plugins
+    environment:
+      TZ: ${TIMEZONE:-America/New_York}
+      APP_URL: 'https://${PELICAN_DOMAIN:-localhost:${PELICAN_WEB_HTTP:?}}'
+      APP_TIMEZONE: ${TIMEZONE:-America/New_York}
+      APP_ENV: production
+      APP_DEBUG: 'false'
+      XDG_DATA_HOME: /pelican-data
+      # Caddy ends TLS in front of this, so the built in Caddy and its Lets Encrypt are off.
+      SKIP_CADDY: 'true'
+      BEHIND_PROXY: 'true'
+      TRUSTED_PROXIES: '*'

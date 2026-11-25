@@ -1,0 +1,34 @@
+# References
+# --------------------
+# https://github.com/games-on-whales/wolf
+# https://games-on-whales.github.io/wolf/stable/user/quickstart.html
+
+# Streams games and desktops to Moonlight clients, one container per session.
+# Needs a GPU, see "readme.md" for the host setup that a compose file cannot do.
+#
+# "/etc/wolf" is mounted at the same path on purpose, Wolf tells Docker to mount
+# its sub-folders into each session's container by the host path.
+#
+# Built for Intel and AMD, for NVIDIA see "readme.md".
+
+services:
+  wolf:
+    # Only "stable", "beta" and a "vYYYY.MM" that is not published are available,
+    # pinned to what "stable" resolved to on 2026-12-08 (release v2026.12).
+    image: ghcr.io/games-on-whales/wolf@sha256:1e90e85a0527ea399e239efc9a1331d7fd702045c8540ec8cf0c816fdf090aa8 # stable
+    container_name: wolf
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - /etc/wolf:/etc/wolf
+      - /var/run/docker.sock:/var/run/docker.sock:rw
+      - /dev:/dev:rw
+      - /run/udev:/run/udev:rw
+    device_cgroup_rules:
+      - 'c 13:* rmw'
+    devices:
+      - /dev/dri
+      - /dev/uinput
+      - /dev/uhid
+    environment:
+      WOLF_RENDER_NODE: ${WOLF_RENDER_NODE:-/dev/dri/renderD128}

@@ -1,0 +1,14 @@
+schedule: "*/10 * * * *"
+steps:
+  - name: check
+    action: ssh.run
+    with:
+      user: root
+      host: 13.140.237.133
+      key: /home/dagu/.ssh/id_ed25519
+      known_host_file: /home/dagu/.ssh/known_hosts
+      command: docker ps --filter health=unhealthy --format '{{.Names}}'
+    output: UNHEALTHY
+  - name: notify
+    depends: [check]
+    command: sh /var/lib/dagu/dags/monitor/healthcheck-notify.sh iardoo

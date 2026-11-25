@@ -1,0 +1,87 @@
+# References
+# --------------------
+# https://github.com/pterodactyl/panel
+# https://github.com/pterodactyl/panel/blob/develop/docker-compose.example.yml
+# https://github.com/pterodactyl/panel/blob/develop/.github/docker/README.md
+
+# Only the Panel (the web UI), the game servers run on a node, see "serv/pterodactyl-wings".
+
+networks:
+  pterodactyl:
+    name: pterodactyl
+
+volumes:
+  pterodactyl-database:
+    name: pterodactyl-database
+  pterodactyl-logs:
+    name: pterodactyl-logs
+  pterodactyl-nginx:
+    name: pterodactyl-nginx
+  pterodactyl-var:
+    name: pterodactyl-var
+
+services:
+  pterodactyl-panel:
+    image: ghcr.io/pterodactyl/panel@sha256:c097d0989a21a1b453950b1544c670405976069fb6ecdbd45fddf8a2af4aaa9e # v1.15.3
+    container_name: pterodactyl-panel
+    restart: unless-stopped
+    depends_on:
+      pterodactyl-database:
+        condition: service_healthy
+      pterodactyl-cache:
+        condition: service_started
+    networks:
+      - pterodactyl
+    ports:
+      - ${PTERODACTYL_WEB_HTTP:?}:80
+    volumes:
+      - pterodactyl-var:/app/var
+      - pterodactyl-nginx:/etc/nginx/http.d
+      - pterodactyl-logs:/app/storage/logs
+    environment:
+      APP_URL: 'https://${PTERODACTYL_DOMAIN:-localhost:${PTERODACTYL_WEB_HTTP:?}}'
+      APP_TIMEZONE: ${TIMEZONE:-America/Panama}
+      APP_ENV: production
+      APP_ENVIRONMENT_ONLY: 'false'
+      APP_SERVICE_AUTHOR: noreply@example.com
+      # Written to "/app/var/.env" on the first start, changing it later breaks the stored secrets.
+      APP_KEY: ${PTERODACTYL_APP_KEY:?}
+      HASHIDS_SALT: ${PTERODACTYL_HASHIDS_SALT:?}
+      HASHIDS_LENGTH: 8
+      DB_HOST: pterodactyl-database
+      DB_PORT: 3306
+      DB_DATABASE: panel
+      DB_USERNAME: ${PTERODACTYL_MYSQL_USER:?}
+      DB_PASSWORD: ${PTERODACTYL_MYSQL_PASS:?}
+      CACHE_DRIVER: redis
+      SESSION_DRIVER: redis
+      QUEUE_DRIVER: redis
+      REDIS_HOST: pterodactyl-cache
+      # Caddy ends TLS in front of this, without it the panel thinks every request is plain http.
+      TRUSTED_PROXIES: '*'
+
+  pterodactyl-database:
+    image: mariadb@sha256:a8992b5e5404d11e03c54a31d0c1bdea3fd116d283aa6d1a627551f29045309b # 11.4.13
+    container_name: pterodactyl-database
+    restart: unless-stopped
+    networks:
+      - pterodactyl
+    volumes:
+      - pterodactyl-database:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+    environment:
+      MARIADB_DATABASE: panel
+      MARIADB_USER: ${PTERODACTYL_MYSQL_USER:?}
+      MARIADB_PASSWORD: ${PTERODACTYL_MYSQL_PASS:?}
+      MARIADB_RANDOM_ROOT_PASSWORD: 'true'
+
+  pterodactyl-cache:
+    image: redis@sha256:e7723ff73d963f5cc6d9c4643ea3d989527a402a319239054e9472a7fb9219a2 # 7.4.10-alpine
+    container_name: pterodactyl-cache
+    restart: unless-stopped
+    networks:
+      - pterodactyl

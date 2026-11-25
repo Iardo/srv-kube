@@ -1,0 +1,23 @@
+# NOTE:
+# Used only by Komodo's own stack deploy (see komodo-stk.toml).
+include: [
+  '${SERV:?}/authentik/${FILE:?}',
+  '${SERV:?}/beszel/${FILE:?}',
+  '${SERV:?}/caddy/${FILE:?}',
+  '${SERV:?}/dagu/${FILE:?}',
+  '${SERV:?}/dnsmasq/${FILE:?}',
+  '${SERV:?}/dozzle/${FILE:?}',
+  '${SERV:?}/gatus/${FILE:?}',
+  '${SERV:?}/grafana/${FILE:?}',
+  '${SERV:?}/infisical/${FILE:?}',
+  '${SERV:?}/marquez/${FILE:?}',
+  '${SERV:?}/netbootxyz/${FILE:?}',
+  '${SERV:?}/ntfy/${FILE:?}',
+  '${SERV:?}/passbolt/${FILE:?}',
+  '${SERV:?}/restic/${FILE:?}',
+  '${SERV:?}/rill/${FILE:?}',
+  '${SERV:?}/scrypted/${FILE:?}',
+  '${SERV:?}/termix/${FILE:?}',
+  '${SERV:?}/tinyauth/${FILE:?}',
+  '${SERV:?}/umami/${FILE:?}',
+]

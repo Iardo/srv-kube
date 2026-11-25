@@ -1,0 +1,88 @@
+# Reverse Proxy
+# --------------------
+# https://caddyserver.com/docs/caddyfile
+
+# Not published to the host,
+# only reachable by other containers on the "caddy" network (e.g. caddy-ui-backend).
+{
+	admin 0.0.0.0:2019
+	log {
+		output file /var/log/caddy/access.log
+	}
+}
+
+# Services
+# --------------------
+authentik.iardo.live {
+	reverse_proxy host.docker.internal:5000
+}
+
+beszel.iardo.live {
+	reverse_proxy host.docker.internal:6001
+}
+
+dagu.iardo.live {
+	reverse_proxy host.docker.internal:8000
+}
+
+dozzle.iardo.live {
+	reverse_proxy host.docker.internal:8002
+}
+
+gatus.iardo.live {
+	reverse_proxy host.docker.internal:11000
+}
+
+grafana.iardo.live {
+	reverse_proxy host.docker.internal:11001
+}
+
+infisical.iardo.live {
+	reverse_proxy host.docker.internal:13000
+}
+
+marquez.iardo.live {
+	forward_auth host.docker.internal:24001 {
+		uri /api/auth/caddy
+	}
+	reverse_proxy host.docker.internal:17000
+}
+
+netbootxyz.iardo.live {
+	reverse_proxy host.docker.internal:18000
+}
+
+ntfy.iardo.live {
+	reverse_proxy host.docker.internal:18003
+}
+
+passbolt.iardo.live {
+	reverse_proxy https://host.docker.internal:20000 {
+		transport http {
+			tls_insecure_skip_verify
+		}
+	}
+}
+
+rill.iardo.live {
+	forward_auth host.docker.internal:24001 {
+		uri /api/auth/caddy
+	}
+	reverse_proxy host.docker.internal:22000
+}
+
+scrypted.iardo.live {
+	reverse_proxy host.docker.internal:23000
+}
+
+termix.iardo.live {
+	reverse_proxy host.docker.internal:24000
+}
+
+tinyauth.iardo.live {
+	reverse_proxy host.docker.internal:24001
+}
+
+umami.iardo.live {
+	reverse_proxy host.docker.internal:25000
+}

@@ -1,0 +1,63 @@
+# References
+# --------------------
+# https://github.com/dagucloud/dagu
+# https://docs.dagu.sh/server-admin/deployment/docker-compose
+# https://docs.dagu.sh/server-admin/
+
+networks:
+  dagu:
+    name: dagu
+
+volumes:
+  dagu-data:
+    name: dagu-data
+
+services:
+  dagu:
+    image: ghcr.io/dagucloud/dagu@sha256:399dda807f532df9e17bcea6fa836b79f5700c3c13ca2f62fc0c1e45cab8e286 # 2.27.0
+    container_name: dagu
+    restart: unless-stopped
+    networks:
+      - dagu
+    ports:
+      - ${DAGU_WEB_HTTP:?}:8080
+    volumes:
+      - dagu-data:/var/lib/dagu
+      # Set DAGU_DAGS_CONFIG in that host's .env (a per-host override) to a tracked folder (e.g. under host/<host-name>/),
+      # so its DAGs survive a redeploy. Defaults to this untracked folder, see readme.md.
+      - ${DAGU_DAGS_CONFIG:-./data/dags}:/var/lib/dagu/dags
+      # Optional, SSH private key for remote steps.
+      # See readme.md before relying on this.
+      - ./data/ssh:/home/dagu/.ssh:ro
+      # Optional, lets the Docker executor exec into other containers
+      # on this host (e.g. "serv/restic"). See readme.md, this is
+      # equivalent to root on the host.
+      - /var/run/docker.sock:/var/run/docker.sock
+    command: ['dagu', 'start-all']
+    environment:
+      # Its entrypoint always drops to "sudo -u #${PUID}" before running
+      # Dagu itself, container-level "user:" doesn't change that. Needed
+      # for docker.sock access, also makes the "./data/dags" bind mount
+      # above (owned by root on the host) writable.
+      PUID: '0'
+      PGID: '0'
+      # The container ignores the host timezone and runs in UTC, so cron
+      # times like "0 3 * * *" would fire at 03:00 UTC (22:00 in Panama).
+      TZ: ${TIMEZONE:-America/New_York}
+      DAGU_TZ: ${TIMEZONE:-America/New_York}
+      # The coordinator only listens on 127.0.0.1 but advertises the container IP,
+      # so the Workers panel fails to dial it and logs a warning on every refresh.
+      DAGU_COORDINATOR_ADVERTISE: 127.0.0.1
+      DAGU_HOST: 0.0.0.0
+      DAGU_PORT: 8080
+      DAGU_DAGS_DIR: /var/lib/dagu/dags
+      # Off by default, without it only the files directly in the dags folder are found.
+      DAGU_DAG_DISCOVERY_RECURSIVE: 'true'
+      # "builtin" gives a real login page with a session token, not the
+      # browser's own native Basic Auth prompt (which "basic" used
+      # before, and kept resetting mid-type from the UI's own polling).
+      DAGU_AUTH_MODE: builtin
+      DAGU_AUTH_BUILTIN_INITIAL_ADMIN_USERNAME: admin
+      DAGU_AUTH_BUILTIN_INITIAL_ADMIN_PASSWORD: ${DAGU_ADMIN_PASSWORD:?}
+      DAGU_AUTH_TOKEN_SECRET: ${DAGU_AUTH_TOKEN_SECRET:?}
+      DAGU_NTFY_TOKEN: ${DAGU_NTFY_TOKEN:-}

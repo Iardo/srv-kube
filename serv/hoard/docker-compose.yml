@@ -1,0 +1,40 @@
+# References
+# --------------------
+# https://github.com/rleeon/hoard
+# https://github.com/rleeon/hoard/blob/main/SELF-HOST_GUIDE.md
+# https://github.com/rleeon/hoard/blob/main/deploy/docker/docker-compose.yml
+
+networks:
+  hoard:
+    name: hoard
+
+volumes:
+  hoard-config:
+    name: hoard-config
+  hoard-data:
+    name: hoard-data
+
+services:
+  hoard-server:
+    image: ghcr.io/rleeon/hoard@sha256:0c3421180304402b8be68f313da3d851403dfff9df35778cfc3a2db7d8214f2d # v1.3.1
+    container_name: hoard-server
+    restart: unless-stopped
+    networks:
+      - hoard
+    ports:
+      - ${HOARD_WEB_HTTP:?}:12421
+    volumes:
+      # Left empty, the container writes a working "config.toml" here on first start.
+      - hoard-config:/etc/hoard
+      - hoard-data:/var/lib/hoard
+    environment:
+      # Only read while the database has no users, they create that admin
+      # on the first start and print a device token in the log, once.
+      HOARD_ADMIN_USERNAME: ${HOARD_ADMIN_USER:?}
+      HOARD_ADMIN_PASSWORD: ${HOARD_ADMIN_PASS:?}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:12421/v1/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

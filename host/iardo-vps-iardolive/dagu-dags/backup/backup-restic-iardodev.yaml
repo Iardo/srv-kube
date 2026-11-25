@@ -1,0 +1,38 @@
+schedule: "0 3 * * *"
+steps:
+  - name: dump
+    continue_on: failed
+    action: ssh.run
+    with:
+      user: root
+      host: 13.140.237.134
+      key: /home/dagu/.ssh/id_ed25519
+      known_host_file: /home/dagu/.ssh/known_hosts
+      command: cd /etc/srv-kube && python3 backup.py --host iardo-vps-iardodev
+  - name: sync
+    depends: [dump]
+    action: ssh.run
+    with:
+      user: root
+      host: 13.140.237.134
+      key: /home/dagu/.ssh/id_ed25519
+      known_host_file: /home/dagu/.ssh/known_hosts
+      command: cd /etc/srv-kube && bash serv/restic/task/task-sync-backups.sh
+  - name: push
+    depends: [sync]
+    action: ssh.run
+    with:
+      user: root
+      host: 13.140.237.134
+      key: /home/dagu/.ssh/id_ed25519
+      known_host_file: /home/dagu/.ssh/known_hosts
+      command: docker exec restic restic backup /data
+  - name: prune
+    depends: [push]
+    action: ssh.run
+    with:
+      user: root
+      host: 13.140.237.134
+      key: /home/dagu/.ssh/id_ed25519
+      known_host_file: /home/dagu/.ssh/known_hosts
+      command: docker exec restic restic unlock && docker exec restic restic forget --keep-daily 7 --keep-weekly 4 --keep-monthly 6 --prune

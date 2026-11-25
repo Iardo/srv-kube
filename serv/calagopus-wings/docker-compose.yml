@@ -1,0 +1,43 @@
+# References
+# --------------------
+# https://github.com/calagopus/wings
+# https://github.com/calagopus/wings/blob/main/compose.yml
+
+# The node that runs the game servers for "serv/calagopus", needs the Panel's
+# node configuration at "/etc/calagopus-wings/config.yml" before it can start.
+#
+# The folders below are mounted at the same path on the host and inside the container
+# on purpose, Wings tells Docker to mount them in each game server's own container
+# by the host path.
+
+networks:
+  calagopus-wings:
+    name: calagopus-wings
+
+services:
+  calagopus-wings:
+    image: calagopus/wings@sha256:9aeeaac68965c0aad2c8c40538443e1237fd50d5a3912f928205ed6e4f4b341d # 1.2.11
+    container_name: calagopus-wings
+    restart: unless-stopped
+    networks:
+      - calagopus-wings
+    # Host pid reaches the game containers' network namespaces (bandwidth limits),
+    # host cgroup resolves their cgroups for resource stats.
+    pid: host
+    cgroup: host
+    ports:
+      - ${CALAGOPUS_WINGS_API:?}:8080
+      - ${CALAGOPUS_WINGS_SFTP:?}:2022
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /var/lib/docker/containers:/var/lib/docker/containers
+      - /etc/calagopus-wings:/etc/calagopus-wings
+      - /var/lib/calagopus-wings:/var/lib/calagopus-wings
+      - /var/log/calagopus-wings:/var/log/calagopus-wings
+      # Not mounted on /etc/ssl/certs itself, that breaks certificates inside the container.
+      - /etc/ssl/certs/wings:/etc/ssl/certs/wings:ro
+    environment:
+      TZ: ${TIMEZONE:-America/New_York}
+      WINGS_UID: 988
+      WINGS_GID: 988
+      WINGS_USERNAME: calagopus

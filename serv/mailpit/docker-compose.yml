@@ -1,0 +1,35 @@
+# References
+# --------------------
+# https://mailpit.axllent.org/docs/install/docker/
+# https://github.com/axllent/mailpit
+# https://mailpit.axllent.org/docs/configuration/passwords/
+
+networks:
+  mailpit:
+    name: mailpit
+
+services:
+  mailpit-web:
+    image: axllent/mailpit@sha256:23a2ef85bc50853ab3093645d1d64679afd8887e89da5e48a88940c172591a4e # v1.34.0
+    container_name: mailpit-web
+    restart: unless-stopped
+    networks:
+      - mailpit
+    ports:
+      - ${MAILPIT_WEB_HTTP:-8025}:8025
+      - ${MAILPIT_SMTP:-1025}:1025
+    volumes:
+      - ./data:/data
+    env_file: .env
+    # Writes the web UI's plaintext auth file from the generated password,
+    # then starts Mailpit itself. Mailpit has no hashing CLI of its own,
+    # plaintext is one of its supported password-file formats.
+    entrypoint: ['sh', '-c']
+    command:
+      - echo "$$MAILPIT_UI_USER:$$MAILPIT_UI_PASSWORD" > /data/.ui-auth && exec /mailpit
+    environment:
+      TZ: ${TIMEZONE:-America/Panama}
+      MP_DATABASE: /data/mailpit.db
+      MP_UI_AUTH_FILE: /data/.ui-auth
+      MAILPIT_UI_USER: admin
+      MAILPIT_UI_PASSWORD: ${MAILPIT_UI_PASSWORD:?}

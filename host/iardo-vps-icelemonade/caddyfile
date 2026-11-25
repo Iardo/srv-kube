@@ -1,0 +1,36 @@
+# Reverse Proxy
+# --------------------
+# https://caddyserver.com/docs/caddyfile
+
+# Not published to the host,
+# only reachable by other containers on the "caddy" network (e.g. caddy-ui-backend).
+{
+	admin 0.0.0.0:2019
+	log {
+		output file /var/log/caddy/access.log
+	}
+}
+
+# Wings (manual route, the generator only knows "web-http" ports)
+# --------------------
+wings.icelemonade.com {
+	reverse_proxy host.docker.internal:7005
+}
+
+# Services
+# --------------------
+beszel.icelemonade.com {
+	reverse_proxy host.docker.internal:6001
+}
+
+calagopus.icelemonade.com {
+	reverse_proxy host.docker.internal:7004
+}
+
+dozzle.icelemonade.com {
+	reverse_proxy host.docker.internal:8001
+}
+
+hoard.icelemonade.com {
+	reverse_proxy host.docker.internal:12000
+}

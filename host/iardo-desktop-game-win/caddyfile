@@ -1,0 +1,26 @@
+# Reverse Proxy
+# --------------------
+# https://caddyserver.com/docs/caddyfile
+
+# Not published to the host,
+# only reachable by other containers on the "caddy" network (e.g. caddy-ui-backend).
+{
+	admin 0.0.0.0:2019
+	log {
+		output file /var/log/caddy/access.log
+	}
+}
+
+# Services
+# --------------------
+http://beszel.iardo-desktop-game-win:7000 {
+	reverse_proxy host.docker.internal:6001
+}
+
+http://dozzle.iardo-desktop-game-win:7000 {
+	reverse_proxy host.docker.internal:8001
+}
+
+http://romm.iardo-desktop-game-win:7000 {
+	reverse_proxy host.docker.internal:22000
+}

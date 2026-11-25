@@ -1,0 +1,6 @@
+[[server]]
+name = "iardo-vps-icelemonade"
+
+[server.config]
+enabled = true
+address = "https://45.66.136.215:9120"

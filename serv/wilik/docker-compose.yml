@@ -1,0 +1,46 @@
+# References
+# --------------------
+# https://github.com/joostvanopdorp/wilik
+# https://github.com/joostvanopdorp/wilik/blob/main/docker-compose.yml
+
+# No versioned tag is published upstream, only "latest" and per-commit tags,
+# both images are pinned to what "latest" resolved to on 2026-12-07.
+#
+# Upstream's own "backup" profile (offen/docker-volume-backup) is left out,
+# this repo backs it up through "task/data-backup.sh" and restic instead.
+
+networks:
+  wilik:
+    name: wilik
+
+volumes:
+  wilik-data:
+    name: wilik-data
+
+services:
+  wilik-backend:
+    image: ghcr.io/joostvanopdorp/wilik-backend@sha256:a6521ef86c6701a5621f4dbfbacf3641c3c117a33d03d399b918394dd5c99cad
+    container_name: wilik-backend
+    restart: unless-stopped
+    # The frontend's nginx proxies to the hardcoded host "backend:5000".
+    networks:
+      wilik:
+        aliases:
+          - backend
+    volumes:
+      - wilik-data:/app/instance
+    environment:
+      SECRET_KEY: ${WILIK_SECRET_KEY:?}
+      # Caddy ends TLS in front of this, cookies must be marked secure.
+      SESSION_COOKIE_SECURE: 'true'
+
+  wilik-frontend:
+    image: ghcr.io/joostvanopdorp/wilik-frontend@sha256:5da3b7d7f61807bbfd1be1f428cfb68cfa36dc9ce977895f5ec6a3d6cb5b07c1
+    container_name: wilik-frontend
+    restart: unless-stopped
+    depends_on:
+      - wilik-backend
+    networks:
+      - wilik
+    ports:
+      - ${WILIK_WEB_HTTP:?}:80

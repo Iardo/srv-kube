@@ -1,0 +1,40 @@
+# References
+# --------------------
+# https://github.com/pelican-dev/wings
+# https://github.com/pelican-dev/wings/blob/main/docker-compose.example.yml
+
+# The node that runs the game servers for "serv/pelican", needs the Panel's
+# node configuration at "/etc/pelican/config.yml" before it can start.
+#
+# The folders below are mounted at the same path on the host and inside the container
+# on purpose, Wings tells Docker to mount them in each game server's own container
+# by the host path.
+
+networks:
+  pelican-wings:
+    name: pelican-wings
+
+services:
+  pelican-wings:
+    image: ghcr.io/pelican-dev/wings:v1.0.0
+    container_name: pelican-wings
+    restart: unless-stopped
+    tty: true
+    networks:
+      - pelican-wings
+    ports:
+      - ${PELICAN_WINGS_API:?}:8080
+      - ${PELICAN_WINGS_SFTP:?}:2022
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /var/lib/docker/containers:/var/lib/docker/containers
+      - /etc/pelican:/etc/pelican
+      - /var/lib/pelican:/var/lib/pelican
+      - /var/log/pelican:/var/log/pelican
+      - /tmp/pelican:/tmp/pelican
+      - /etc/ssl/certs:/etc/ssl/certs:ro
+    environment:
+      TZ: ${TIMEZONE:-America/New_York}
+      WINGS_UID: 988
+      WINGS_GID: 988
+      WINGS_USERNAME: pelican
