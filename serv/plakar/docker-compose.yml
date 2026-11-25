@@ -1,0 +1,26 @@
+# References
+# --------------------
+# https://github.com/PlakarKorp/plakar
+# https://docs.plakar.io/
+
+# NOTE:
+# Parked for later, not wired to any real backend/repository yet, see
+# readme.md. Plakar is CLI-only, it explicitly doesn't run as a daemon,
+# so this container only stays alive for "docker exec", the actual
+# scheduling (cron, systemd timer, etc.) is external to this.
+
+volumes:
+  plakar-cache:
+    name: plakar-cache
+
+services:
+  plakar:
+    container_name: plakar
+    build:
+      context: ./code/plakar
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    volumes:
+      - plakar-cache:/home/plakar/.cache/plakar
+    entrypoint: ['sleep']
+    command: ['infinity']

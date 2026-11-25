@@ -1,0 +1,40 @@
+# References
+# --------------------
+# https://restic.net/
+# https://restic.readthedocs.io/
+
+# NOTE:
+# Restic is CLI-only, there's no daemon mode.
+# This container only stays alive ("sleep infinity") so Dagu's Docker executor can exec into it on a schedule,
+# see readme.md. "restic init" also runs once on every start,
+# the "|| true" swallows its error once the repository already exists.
+
+networks:
+  restic:
+    name: restic
+
+volumes:
+  restic-cache:
+    name: restic-cache
+
+services:
+  restic:
+    image: restic/restic@sha256:136600b6ff6843d61d355f7f71f460a166429f35de6fd11b568fece3c9a4d510 # 0.19.1
+    container_name: restic
+    restart: unless-stopped
+    networks:
+      - restic
+    volumes:
+      - restic-cache:/root/.cache/restic
+      # Fixed path on the host, outside this repo entirely, materialized
+      # by "task/task-sync-backups.sh" (real files, not the repo's own
+      # symlinks). See readme.md.
+      - /var/backups/srv-kube:/data:ro
+    env_file: .env
+    environment:
+      RESTIC_REPOSITORY: ${RESTIC_REPOSITORY:?}
+      RESTIC_PASSWORD: ${RESTIC_PASSWORD:?}
+      AWS_ACCESS_KEY_ID: ${RESTIC_AWS_ACCESS_KEY_ID:?}
+      AWS_SECRET_ACCESS_KEY: ${RESTIC_AWS_SECRET_ACCESS_KEY:?}
+    entrypoint: ['sh', '-c']
+    command: ['restic init || true; exec sleep infinity']

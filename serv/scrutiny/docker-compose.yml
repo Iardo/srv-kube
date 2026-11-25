@@ -1,0 +1,34 @@
+# References
+# --------------------
+# https://github.com/AnalogJ/scrutiny/blob/master/docker/example.omnibus.docker-compose.yml
+# https://github.com/AnalogJ/scrutiny?tab=readme-ov-file#docker
+
+
+# Security
+# --------------------
+# Scrutiny has no login at all, not even a weak one.
+# Anyone who reaches this URL gets full access, see readme.md.
+
+networks:
+  scrutiny:
+    name: scrutiny
+
+services:
+  scrutiny-web:
+    image: ghcr.io/analogj/scrutiny@sha256:6ee271ee531458f134220ca8b2c5c8ccc2711a799c827fef953fa865d91e312f # v0.9.5-omnibus
+    container_name: scrutiny-web
+    restart: unless-stopped
+    cap_add:
+      - SYS_RAWIO
+    networks:
+      - scrutiny
+    ports:
+      - ${SCRUTINY_WEB_HTTP:-8080}:8080 # Panel
+      - ${SCRUTINY_DATABASE:-8086}:8086 # Panel Database
+    volumes:
+      - ./conf:/opt/scrutiny/config
+      - ./data/influx:/opt/scrutiny/influxdb
+      - /run/udev:/run/udev:ro
+    devices:
+      - /dev/sda
+      # - /dev/sdb

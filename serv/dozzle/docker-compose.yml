@@ -1,0 +1,46 @@
+# References
+# --------------------
+# https://dozzle.dev/guide/getting-started
+# https://github.com/amir20/dozzle/blob/master/docker-compose.yml
+# https://dozzle.dev/guide/authentication/simple
+
+networks:
+  dozzle:
+    name: dozzle
+
+volumes:
+  dozzle-data:
+    name: dozzle-data
+
+services:
+  # One-shot: (re)writes "users.yml" from the generated password, then exits.
+  # Safe to rerun on every deploy, the hash stays the same as long as the
+  # password doesn't change.
+  dozzle-init:
+    image: amir20/dozzle@sha256:543430862e71aa6dfe802f8a817834760084645b853385b5f86eddbd67253b7f # v11.5.0
+    container_name: dozzle-init
+    restart: 'no'
+    entrypoint: ['sh', '-c']
+    command:
+      - /dozzle generate admin --password "$$DOZZLE_ADMIN_PASSWORD" > /data/users.yml
+    volumes:
+      - dozzle-data:/data
+    environment:
+      DOZZLE_ADMIN_PASSWORD: ${DOZZLE_ADMIN_PASSWORD:?}
+
+  dozzle-web:
+    image: amir20/dozzle@sha256:543430862e71aa6dfe802f8a817834760084645b853385b5f86eddbd67253b7f # v11.5.0
+    container_name: dozzle-web
+    restart: unless-stopped
+    depends_on:
+      dozzle-init:
+        condition: service_completed_successfully
+    networks:
+      - dozzle
+    ports:
+      - ${DOZZLE_WEB_HTTP:-8080}:8080
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - dozzle-data:/data
+    environment:
+      DOZZLE_AUTH_PROVIDER: simple
