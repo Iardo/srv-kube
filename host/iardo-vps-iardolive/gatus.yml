@@ -1,0 +1,244 @@
+# Gatus config for this host, mounted over serv/gatus/conf/config.yaml.
+# Set GATUS_CONFIG in this host's .env (Override section) to use it.
+#
+# It checks every service Caddy serves on all hosts, through their public domains,
+# so a failure also catches DNS, Caddy and TLS, not just the container.
+# Anything below 500 counts as up, most of these answer a login redirect or 401 on "/".
+
+alerting:
+  # Custom provider instead of ntfy, to control the message text.
+  custom:
+    url: "https://ntfy.iardo.live/servers-monitoring"
+    method: "POST"
+    headers:
+      Authorization: "Bearer ${GATUS_NTFY_TOKEN}"
+      Priority: "4"
+      Title: "[ENDPOINT_NAME] ([ENDPOINT_GROUP])"
+    body: |
+      [ALERT_TRIGGERED_OR_RESOLVED]
+      [ENDPOINT_URL]
+    placeholders:
+      ALERT_TRIGGERED_OR_RESOLVED:
+        TRIGGERED: "🚨 No responde"
+        RESOLVED: "✅ Responde nuevamente"
+    default-alert:
+      failure-threshold: 3
+      success-threshold: 2
+      send-on-resolved: true
+
+endpoints:
+  # iardo-vps-iardodev
+  # --------------------
+  - name: beszel
+    group: iardo-vps-iardodev
+    url: "https://beszel.iardo.dev"
+    interval: 5m
+    conditions:
+      - "[STATUS] < 500"
+      - "[CONNECTED] == true"
+      - "[RESPONSE_TIME] < 5000"
+    alerts:
+      - type: custom
+
+  - name: bugsink
+    group: iardo-vps-iardodev
+    url: "https://bugsink.iardo.dev"
+    interval: 5m
+    conditions:
+      - "[STATUS] < 500"
+      - "[CONNECTED] == true"
+      - "[RESPONSE_TIME] < 5000"
+    alerts:
+      - type: custom
+
+  - name: kaneo
+    group: iardo-vps-iardodev
+    url: "https://kaneo.iardo.dev"
+    interval: 5m
+    conditions:
+      - "[STATUS] < 500"
+      - "[CONNECTED] == true"
+      - "[RESPONSE_TIME] < 5000"
+    alerts:
+      - type: custom
+
+  - name: outline
+    group: iardo-vps-iardodev
+    url: "https://outline.iardo.dev"
+    interval: 5m
+    conditions:
+      - "[STATUS] < 500"
+      - "[CONNECTED] == true"
+      - "[RESPONSE_TIME] < 5000"
+    alerts:
+      - type: custom
+
+  - name: webcheck
+    group: iardo-vps-iardodev
+    url: "https://webcheck.iardo.dev"
+    interval: 5m
+    conditions:
+      - "[STATUS] < 500"
+      - "[CONNECTED] == true"
+      - "[RESPONSE_TIME] < 5000"
+    alerts:
+      - type: custom
+
+  - name: woodpecker
+    group: iardo-vps-iardodev
+    url: "https://woodpecker.iardo.dev"
+    interval: 5m
+    conditions:
+      - "[STATUS] < 500"
+      - "[CONNECTED] == true"
+      - "[RESPONSE_TIME] < 5000"
+
+  # iardo-vps-iardolive
+  # --------------------
+    alerts:
+      - type: custom
+
+  - name: beszel
+    group: iardo-vps-iardolive
+    url: "https://beszel.iardo.live"
+    interval: 5m
+    conditions:
+      - "[STATUS] < 500"
+      - "[CONNECTED] == true"
+      - "[RESPONSE_TIME] < 5000"
+    alerts:
+      - type: custom
+
+  - name: gatus
+    group: iardo-vps-iardolive
+    url: "http://localhost:8080/health"
+    interval: 5m
+    conditions:
+      - "[STATUS] == 200"
+    alerts:
+      - type: custom
+
+  - name: grafana
+    group: iardo-vps-iardolive
+    url: "https://grafana.iardo.live"
+    interval: 5m
+    conditions:
+      - "[STATUS] < 500"
+      - "[CONNECTED] == true"
+      - "[RESPONSE_TIME] < 5000"
+    alerts:
+      - type: custom
+
+  - name: infisical
+    group: iardo-vps-iardolive
+    url: "https://infisical.iardo.live"
+    interval: 5m
+    conditions:
+      - "[STATUS] < 500"
+      - "[CONNECTED] == true"
+      - "[RESPONSE_TIME] < 5000"
+    alerts:
+      - type: custom
+
+  - name: ntfy
+    group: iardo-vps-iardolive
+    url: "https://ntfy.iardo.live"
+    interval: 5m
+    conditions:
+      - "[STATUS] < 500"
+      - "[CONNECTED] == true"
+      - "[RESPONSE_TIME] < 5000"
+    alerts:
+      - type: custom
+
+  - name: passbolt
+    group: iardo-vps-iardolive
+    url: "https://passbolt.iardo.live"
+    interval: 5m
+    conditions:
+      - "[STATUS] < 500"
+      - "[CONNECTED] == true"
+      - "[RESPONSE_TIME] < 5000"
+    alerts:
+      - type: custom
+
+  - name: termix
+    group: iardo-vps-iardolive
+    url: "https://termix.iardo.live"
+    interval: 5m
+    conditions:
+      - "[STATUS] < 500"
+      - "[CONNECTED] == true"
+      - "[RESPONSE_TIME] < 5000"
+    alerts:
+      - type: custom
+
+  - name: umami
+    group: iardo-vps-iardolive
+    url: "https://umami.iardo.live"
+    interval: 5m
+    conditions:
+      - "[STATUS] < 500"
+      - "[CONNECTED] == true"
+      - "[RESPONSE_TIME] < 5000"
+
+  # iardo-vps-iardoo
+  # --------------------
+    alerts:
+      - type: custom
+
+  - name: actual
+    group: iardo-vps-iardoo
+    url: "https://actual.iardoo.com"
+    interval: 5m
+    conditions:
+      - "[STATUS] < 500"
+      - "[CONNECTED] == true"
+      - "[RESPONSE_TIME] < 5000"
+    alerts:
+      - type: custom
+
+  - name: beszel
+    group: iardo-vps-iardoo
+    url: "https://beszel.iardoo.com"
+    interval: 5m
+    conditions:
+      - "[STATUS] < 500"
+      - "[CONNECTED] == true"
+      - "[RESPONSE_TIME] < 5000"
+    alerts:
+      - type: custom
+
+  - name: linkace
+    group: iardo-vps-iardoo
+    url: "https://linkace.iardoo.com"
+    interval: 5m
+    conditions:
+      - "[STATUS] < 500"
+      - "[CONNECTED] == true"
+      - "[RESPONSE_TIME] < 5000"
+    alerts:
+      - type: custom
+
+  - name: outline
+    group: iardo-vps-iardoo
+    url: "https://outline.iardoo.com"
+    interval: 5m
+    conditions:
+      - "[STATUS] < 500"
+      - "[CONNECTED] == true"
+      - "[RESPONSE_TIME] < 5000"
+    alerts:
+      - type: custom
+
+  - name: silverbullet
+    group: iardo-vps-iardoo
+    url: "https://silverbullet.iardoo.com"
+    interval: 5m
+    conditions:
+      - "[STATUS] < 500"
+      - "[CONNECTED] == true"
+      - "[RESPONSE_TIME] < 5000"
+    alerts:
+      - type: custom
+

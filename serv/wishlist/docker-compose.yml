@@ -1,0 +1,26 @@
+# References
+# --------------------
+# https://github.com/cmintey/wishlist
+# https://github.com/cmintey/wishlist#docker-compose
+
+volumes:
+  wishlist-data:
+    name: wishlist-data
+  wishlist-uploads:
+    name: wishlist-uploads
+
+services:
+  wishlist-web:
+    image: ghcr.io/cmintey/wishlist@sha256:408453763d6a4aa5b7343d916490dfafa495d9eca638cfd1e3164dd6fff72f35 # v0.70.0
+    container_name: wishlist-web
+    restart: unless-stopped
+    ports:
+      - ${WISHLIST_WEB_HTTP:?}:3280
+    volumes:
+      - wishlist-data:/usr/src/app/data
+      - wishlist-uploads:/usr/src/app/uploads
+    environment:
+      # Required, without it logins and form posts are rejected as cross-site.
+      # Set WISHLIST_DOMAIN in this host's ".env".
+      ORIGIN: 'https://${WISHLIST_DOMAIN:-localhost:${WISHLIST_WEB_HTTP:?}}'
+      TOKEN_TIME: 72

@@ -1,0 +1,68 @@
+# References
+# --------------------
+# https://www.zigbee2mqtt.io/guide/installation/02_docker.html
+# https://mosquitto.org/documentation/
+
+# Needs a Zigbee USB dongle plugged into the host.
+# Set ZIGBEE2MQTT_DEVICE in this host's ".env" to its stable path,
+# see "ls /dev/serial/by-id/", see readme.md.
+#
+# The MQTT broker has no published port and allows anonymous clients,
+# only containers on the "zigbee2mqtt" network can reach it.
+# Publish it and add a "password_file" before letting anything else connect.
+#
+# Zigbee2MQTT is configured entirely through "ZIGBEE2MQTT_CONFIG_*" env vars,
+# so no "configuration.yaml" is committed.
+# It still writes its own "data/configuration.yaml" on first start,
+# that is where the generated Zigbee network key ends up.
+
+networks:
+  zigbee2mqtt:
+    name: zigbee2mqtt
+
+volumes:
+  zigbee2mqtt-broker:
+    name: zigbee2mqtt-broker
+  zigbee2mqtt-data:
+    name: zigbee2mqtt-data
+
+services:
+  zigbee2mqtt-web:
+    image: ghcr.io/koenkk/zigbee2mqtt@sha256:c8148d9f81561af71078b4d74515911748366c32ca6e8a722923b6d2e53ec76a # 2.14.4
+    container_name: zigbee2mqtt-web
+    restart: unless-stopped
+    depends_on:
+      - zigbee2mqtt-broker
+    networks:
+      - zigbee2mqtt
+    ports:
+      - ${ZIGBEE2MQTT_WEB_HTTP:?}:8080
+    devices:
+      - ${ZIGBEE2MQTT_DEVICE:?}:/dev/ttyACM0
+    group_add:
+      - dialout
+    volumes:
+      - zigbee2mqtt-data:/app/data
+      - /run/udev:/run/udev:ro
+    environment:
+      ZIGBEE2MQTT_CONFIG_MQTT_SERVER: mqtt://zigbee2mqtt-broker:1883
+      ZIGBEE2MQTT_CONFIG_SERIAL_PORT: /dev/ttyACM0
+      ZIGBEE2MQTT_CONFIG_FRONTEND_ENABLED: 'true'
+      # Plain token instead of basic auth, basic auth breaks the frontend's WebSocket on Safari/iOS.
+      ZIGBEE2MQTT_CONFIG_FRONTEND_AUTH_TOKEN: ${ZIGBEE2MQTT_FRONTEND_AUTH_TOKEN:?}
+      # Home Assistant discovery, off until something on this host actually consumes it.
+      ZIGBEE2MQTT_CONFIG_HOMEASSISTANT_ENABLED: 'false'
+
+  zigbee2mqtt-broker:
+    image: eclipse-mosquitto@sha256:6a332cc7a8dbe011cbc076180cbb76b37c6f0f55809682ea08e7980ef0112ad9 # 2.0.23
+    container_name: zigbee2mqtt-broker
+    restart: unless-stopped
+    networks:
+      - zigbee2mqtt
+    volumes:
+      - zigbee2mqtt-broker:/mosquitto/data
+    entrypoint: ['sh', '-c']
+    command:
+      - |
+        printf 'listener 1883\nallow_anonymous true\npersistence true\npersistence_location /mosquitto/data/\n' > /tmp/mosquitto.conf
+        exec mosquitto -c /tmp/mosquitto.conf

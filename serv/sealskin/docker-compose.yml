@@ -1,0 +1,34 @@
+# References
+# --------------------
+# https://github.com/selkies-project/sealskin
+# https://github.com/linuxserver/docker-sealskin
+# https://selkies-project.github.io/sealskin/
+
+# Every session is a container the server starts through the Docker socket,
+# those containers are not part of this stack.
+#
+# The container must be named "sealskin", the server inspects itself by that name
+# to learn the host paths and ports, and uses it as its identity.
+
+networks:
+  sealskin:
+    name: sealskin
+
+services:
+  sealskin:
+    image: lscr.io/linuxserver/sealskin@sha256:9e8fb806435fdc351f7048d086c53d43103ddb4cbab0abb0e84f9ce0c60f2407 # 0.5.3
+    container_name: sealskin
+    restart: unless-stopped
+    networks:
+      - sealskin
+    ports:
+      - ${SEALSKIN_WEB_HTTPS:?}:8443
+    volumes:
+      - ./data/config:/config
+      - ./data/storage:/storage
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      PUID: 1000
+      PGID: 1000
+      TZ: ${TIMEZONE:-America/Panama}
+      HOST_URL: ${SEALSKIN_DOMAIN:-}

@@ -1,0 +1,78 @@
+# Reverse Proxy
+# --------------------
+# https://caddyserver.com/docs/caddyfile
+
+# Not published to the host,
+# only reachable by other containers on the "caddy" network (e.g. caddy-ui-backend).
+{
+	admin 0.0.0.0:2019
+	log {
+		output file /var/log/caddy/access.log
+	}
+}
+
+# Services
+# --------------------
+actual.iardoo.com {
+	reverse_proxy host.docker.internal:5000
+}
+
+beszel.iardoo.com {
+	reverse_proxy host.docker.internal:6001
+}
+
+docuseal.iardoo.com {
+	reverse_proxy host.docker.internal:8001
+}
+
+dozzle.iardoo.com {
+	reverse_proxy host.docker.internal:8002
+}
+
+github-stars-manager.iardoo.com {
+	reverse_proxy host.docker.internal:11000
+}
+
+linkace.iardoo.com {
+	reverse_proxy host.docker.internal:16000
+}
+
+mealie.iardoo.com {
+	reverse_proxy host.docker.internal:17000
+}
+
+memos.iardoo.com {
+	reverse_proxy host.docker.internal:17001
+}
+
+outline.iardoo.com {
+	reverse_proxy https://host.docker.internal:19000 {
+		transport http {
+			tls_insecure_skip_verify
+		}
+	}
+}
+
+pricebuddy.iardoo.com {
+	reverse_proxy host.docker.internal:20000
+}
+
+silverbullet.iardoo.com {
+	reverse_proxy host.docker.internal:23000
+}
+
+sparkyfitness.iardoo.com {
+	reverse_proxy host.docker.internal:23001
+}
+
+stalwart.iardoo.com {
+	reverse_proxy https://host.docker.internal:23003 {
+		transport http {
+			tls_insecure_skip_verify
+		}
+	}
+}
+
+wishlist.iardoo.com {
+	reverse_proxy host.docker.internal:27000
+}

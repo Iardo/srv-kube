@@ -1,0 +1,34 @@
+# References
+# --------------------
+# https://prometheus.io/docs/prometheus/latest/installation/
+# https://hub.docker.com/r/prom/prometheus
+
+networks:
+  prometheus:
+    name: prometheus
+
+volumes:
+  prometheus-data:
+    name: prometheus-data
+
+services:
+  prometheus-web:
+    image: prom/prometheus@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c # v3.17.0
+    container_name: prometheus-web
+    restart: unless-stopped
+    networks:
+      - prometheus
+    ports:
+      - ${PROMETHEUS_WEB_HTTP:-9090}:9090
+    volumes:
+      - prometheus-data:/prometheus
+      # Set PROMETHEUS_CONFIG in that host's .env to a tracked file with its own scrape targets.
+      - ${PROMETHEUS_CONFIG:-./prometheus.yml}:/etc/prometheus/prometheus.yml:ro
+    # Overriding "command" drops the image's default flags, so they are all repeated here.
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=${PROMETHEUS_RETENTION_TIME:-30d}
+      - --storage.tsdb.retention.size=${PROMETHEUS_RETENTION_SIZE:-5GB}
+    environment:
+      TZ: ${TIMEZONE:-America/Panama}

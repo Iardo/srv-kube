@@ -1,0 +1,94 @@
+# References
+# --------------------
+# https://github.com/CodeWithCJ/SparkyFitness
+# https://github.com/CodeWithCJ/SparkyFitness/blob/main/docker/docker-compose.prod.yml
+
+networks:
+  sparkyfitness:
+    name: sparkyfitness
+
+volumes:
+  sparkyfitness-database:
+    name: sparkyfitness-database
+
+services:
+  sparkyfitness-database:
+    image: postgres@sha256:54451ecb8ab38c24c3ec123f2fd501303a3a1856a5c66e98cecf2460d5e1e9d7 # 18.3-alpine
+    container_name: sparkyfitness-database
+    restart: unless-stopped
+    networks:
+      - sparkyfitness
+    ports:
+      - 127.0.0.1:${SPARKYFITNESS_DATABASE:-5432}:5432
+    volumes:
+      - sparkyfitness-database:/var/lib/postgresql
+    # The server applies migrations at startup, so it must not race Postgres
+    # while it's still initializing.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    environment:
+      POSTGRES_DB: sparkyfitness_db
+      POSTGRES_USER: sparky
+      POSTGRES_PASSWORD: ${SPARKY_FITNESS_DB_PASSWORD:?}
+
+  sparkyfitness-server:
+    image: codewithcj/sparkyfitness_server@sha256:4fb4dbf6b10683c838141574bfe01cd64e0793a321a1c0b3c8f2d9c60e2c043c # v1.13.2
+    container_name: sparkyfitness-server
+    restart: unless-stopped
+    depends_on:
+      sparkyfitness-database:
+        condition: service_healthy
+    networks:
+      - sparkyfitness
+    expose:
+      - 3010
+    volumes:
+      - ./data/backup:/app/SparkyFitnessServer/backup
+      - ./data/uploads:/app/SparkyFitnessServer/uploads
+    environment:
+      TZ: ${TIMEZONE:-America/New_York}
+      # DB_HOST/DB_PORT point at "sparkyfitness-database" above, not the
+      # upstream default service name "sparkyfitness-db", to match this
+      # repo's own container naming.
+      SPARKY_FITNESS_DB_HOST: sparkyfitness-database
+      SPARKY_FITNESS_DB_PORT: '5432'
+      SPARKY_FITNESS_DB_NAME: sparkyfitness_db
+      SPARKY_FITNESS_DB_USER: sparky
+      SPARKY_FITNESS_DB_PASSWORD: ${SPARKY_FITNESS_DB_PASSWORD:?}
+      SPARKY_FITNESS_APP_DB_USER: sparky_app
+      SPARKY_FITNESS_APP_DB_PASSWORD: ${SPARKY_FITNESS_APP_DB_PASSWORD:?}
+      # NOTE:
+      # SPARKYFITNESS_DOMAIN is the public host name Caddy serves, e.g. sparkyfitness.<domain>.
+      # Unset, it falls back to the published port directly.
+      SPARKY_FITNESS_FRONTEND_URL: 'https://${SPARKYFITNESS_DOMAIN:-localhost:${SPARKYFITNESS_WEB_HTTP:-3004}}'
+      SPARKY_FITNESS_API_ENCRYPTION_KEY: ${SPARKY_FITNESS_API_ENCRYPTION_KEY:?}
+      BETTER_AUTH_SECRET: ${SPARKY_FITNESS_BETTER_AUTH_SECRET:?}
+      SPARKY_FITNESS_SERVER_PORT: '3010'
+      # Blank: no admin seeded here, the first account to register becomes
+      # admin, see readme.md.
+      SPARKY_FITNESS_ADMIN_EMAIL: ${SPARKYFITNESS_ADMIN_EMAIL:-}
+      # Flip to 'true' once that first admin account exists, see readme.md.
+      SPARKY_FITNESS_DISABLE_SIGNUP: ${SPARKYFITNESS_DISABLE_SIGNUP:-false}
+      # Caddy -> sparkyfitness-web's nginx -> this container is 2 proxy hops.
+      SPARKY_FITNESS_TRUSTED_PROXY_HOPS: '2'
+
+  sparkyfitness-web:
+    image: codewithcj/sparkyfitness@sha256:155cb6ad2cc0de06007199f5ba7628c37bdeedbe10068527d855e6f2fc961837 # v1.13.2
+    container_name: sparkyfitness-web
+    restart: unless-stopped
+    depends_on:
+      - sparkyfitness-server
+    networks:
+      - sparkyfitness
+    ports:
+      - ${SPARKYFITNESS_WEB_HTTP:-3004}:80
+    environment:
+      # Resolved on the compose network by the frontend's own built-in nginx,
+      # must name the backend service, "localhost" here points at the
+      # frontend itself and every API call returns 502.
+      SPARKY_FITNESS_SERVER_HOST: sparkyfitness-server
+      SPARKY_FITNESS_SERVER_PORT: '3010'

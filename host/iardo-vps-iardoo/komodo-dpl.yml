@@ -1,0 +1,21 @@
+# NOTE:
+# Used only by Komodo's own stack deploy (see komodo-stk.toml).
+include: [
+  '${SERV:?}/actual/${FILE:?}',
+  '${SERV:?}/beszel/${FILE:?}',
+  '${SERV:?}/caddy/${FILE:?}',
+  '${SERV:?}/dnsmasq/${FILE:?}',
+  '${SERV:?}/docuseal/${FILE:?}',
+  '${SERV:?}/dozzle/${FILE:?}',
+  '${SERV:?}/github-stars-manager/${FILE:?}',
+  '${SERV:?}/linkace/${FILE:?}',
+  '${SERV:?}/mealie/${FILE:?}',
+  '${SERV:?}/memos/${FILE:?}',
+  '${SERV:?}/outline/${FILE:?}',
+  '${SERV:?}/pricebuddy/${FILE:?}',
+  '${SERV:?}/restic/${FILE:?}',
+  '${SERV:?}/silverbullet/${FILE:?}',
+  '${SERV:?}/sparkyfitness/${FILE:?}',
+  '${SERV:?}/stalwart/${FILE:?}',
+  '${SERV:?}/wishlist/${FILE:?}',
+]

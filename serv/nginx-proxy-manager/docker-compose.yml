@@ -1,0 +1,39 @@
+# References
+# --------------------
+# https://github.com/NginxProxyManager/nginx-proxy-manager?tab=readme-ov-file#quick-setup
+
+
+# NOTE:
+# Sometimes on first login you could get an error 502 bad gateway,
+# just wait some minutes and try again.
+
+# networks:
+  # If the network does not exist run next command:
+  # docker network create --driver=bridge reverse-proxy
+  # reverse-proxy:
+  #   name: reverse-proxy
+  #   external: true
+
+services:
+  nginx-proxy-manager:
+    image: docker.io/jc21/nginx-proxy-manager@sha256:ddccef5311d962ce733bc3439f9efdc11f167888804e60c5912f8a37ecdc5d52 # 2.17.1
+    container_name: nginx-proxy-manager
+    platform: linux/amd64
+    restart: unless-stopped
+    network_mode: host
+    # networks:
+    #   - reverse-proxy
+    ports:
+      - ${NGINX_PROXY_MANAGER_PANEL:-81}:81   # Web-interface
+      - ${NGINX_PROXY_MANAGER_HTTP:-80}:80
+      - ${NGINX_PROXY_MANAGER_HTTPS:-443}:443
+    volumes:
+      - ./data:/data
+      - ./cert:/etc/letsencrypt
+    environment:
+      PUID: ${NGINX_PROXY_MANAGER_UID:-1000}
+      PGID: ${NGINX_PROXY_MANAGER_GID:-1000}
+      # Seeds the first admin account on first boot only, ignored after.
+      # Change the password from the UI if you ever need to rotate it.
+      INITIAL_ADMIN_EMAIL: ${NGINX_PROXY_MANAGER_ADMIN_EMAIL:?}
+      INITIAL_ADMIN_PASSWORD: ${NGINX_PROXY_MANAGER_ADMIN_PASSWORD:?}

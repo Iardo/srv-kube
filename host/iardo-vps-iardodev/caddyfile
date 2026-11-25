@@ -1,0 +1,69 @@
+# Reverse Proxy
+# --------------------
+# https://caddyserver.com/docs/caddyfile
+
+# Not published to the host,
+# only reachable by other containers on the "caddy" network (e.g. caddy-ui-backend).
+{
+	admin 0.0.0.0:2019
+	log {
+		output file /var/log/caddy/access.log
+	}
+}
+
+# Services
+# --------------------
+azimutt.iardo.dev {
+	forward_auth host.docker.internal:24001 {
+		uri /api/auth/caddy
+	}
+	reverse_proxy host.docker.internal:5000
+}
+
+beszel.iardo.dev {
+	reverse_proxy host.docker.internal:6001
+}
+
+bugsink.iardo.dev {
+	reverse_proxy host.docker.internal:6002
+}
+
+dozzle.iardo.dev {
+	reverse_proxy host.docker.internal:8001
+}
+
+forgejo.iardo.dev {
+	reverse_proxy host.docker.internal:10000
+}
+
+kaneo.iardo.dev {
+	reverse_proxy host.docker.internal:15000
+}
+
+outline.iardo.dev {
+	reverse_proxy https://host.docker.internal:19000 {
+		transport http {
+			tls_insecure_skip_verify
+		}
+	}
+}
+
+silo.iardo.dev {
+	reverse_proxy host.docker.internal:23000
+}
+
+timetagger.iardo.dev {
+	reverse_proxy host.docker.internal:24000
+}
+
+tinyauth.iardo.dev {
+	reverse_proxy host.docker.internal:24001
+}
+
+webcheck.iardo.dev {
+	reverse_proxy host.docker.internal:27000
+}
+
+woodpecker.iardo.dev {
+	reverse_proxy host.docker.internal:27001
+}

@@ -1,0 +1,41 @@
+# References
+# --------------------
+# https://github.com/pterodactyl/wings
+# https://github.com/pterodactyl/wings/blob/develop/docker-compose.example.yml
+
+# The node that runs the game servers for "serv/pterodactyl", needs the Panel's
+# node configuration at "/etc/pterodactyl/config.yml" before it can start.
+#
+# The folders below are mounted at the same path on the host and inside the container
+# on purpose, Wings tells Docker to mount them in each game server's own container
+# by the host path.
+
+networks:
+  pterodactyl-wings:
+    name: pterodactyl-wings
+
+services:
+  pterodactyl-wings:
+    image: ghcr.io/pterodactyl/wings@sha256:bcd3c2f4db91f7c52fa2721ffdcf1701eeaafb0350a1aba2cae23c084b37b1a7 # v1.13.6
+    container_name: pterodactyl-wings
+    restart: unless-stopped
+    tty: true
+    networks:
+      - pterodactyl-wings
+    ports:
+      - ${PTERODACTYL_WINGS_API:?}:8080
+      - ${PTERODACTYL_WINGS_SFTP:?}:2022
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /var/lib/docker/containers:/var/lib/docker/containers
+      - /etc/pterodactyl:/etc/pterodactyl
+      - /var/lib/pterodactyl:/var/lib/pterodactyl
+      - /var/log/pterodactyl:/var/log/pterodactyl
+      - /tmp/pterodactyl:/tmp/pterodactyl
+      - /run/wings:/run/wings
+      - /etc/ssl/certs:/etc/ssl/certs:ro
+    environment:
+      TZ: ${TIMEZONE:-America/Panama}
+      WINGS_UID: 988
+      WINGS_GID: 988
+      WINGS_USERNAME: pterodactyl

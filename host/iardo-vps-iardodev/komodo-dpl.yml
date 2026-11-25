@@ -1,0 +1,20 @@
+# NOTE:
+# Used only by Komodo's own stack deploy (see komodo-stk.toml).
+include: [
+  '${SERV:?}/azimutt/${FILE:?}',
+  '${SERV:?}/beszel/${FILE:?}',
+  '${SERV:?}/bugsink/${FILE:?}',
+  '${SERV:?}/caddy/${FILE:?}',
+  '${SERV:?}/dnsmasq/${FILE:?}',
+  '${SERV:?}/dozzle/${FILE:?}',
+  '${SERV:?}/forgejo/${FILE:?}',
+  '${SERV:?}/frp-server/${FILE:?}',
+  '${SERV:?}/kaneo/${FILE:?}',
+  '${SERV:?}/outline/${FILE:?}',
+  '${SERV:?}/restic/${FILE:?}',
+  '${SERV:?}/silo/${FILE:?}',
+  '${SERV:?}/timetagger/${FILE:?}',
+  '${SERV:?}/tinyauth/${FILE:?}',
+  '${SERV:?}/webcheck/${FILE:?}',
+  '${SERV:?}/woodpecker/${FILE:?}',
+]
